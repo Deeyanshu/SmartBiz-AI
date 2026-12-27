@@ -62,6 +62,26 @@ export async function fetchPublicFirebaseConfig() {
     return data.config;
 }
 
+export async function isEnrollmentAvailable() {
+    try {
+        const response = await fetch('/api/admin/setup-status', {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store'
+        });
+        if (!response.ok) {
+            return { available: false, ok: false, status: response.status };
+        }
+        const data = await response.json().catch(() => null);
+        const available = Boolean(
+            data && data.setup_required === true && data.enrolled === false
+        );
+        return { available, ok: true, status: response.status };
+    } catch (_error) {
+        return { available: false, ok: false, status: 0 };
+    }
+}
+
 export async function loadFirebaseAuth() {
     if (cachedContext) {
         return cachedContext;

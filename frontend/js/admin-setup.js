@@ -1,5 +1,6 @@
 import {
   firebaseSignOut,
+  isEnrollmentAvailable,
   isGooglePopupInFlight,
   linkEmailPassword,
   mapFirebaseError,
@@ -109,23 +110,25 @@ function initAdminSetup() {
 
   const checkStatus = async () => {
     setView("loading");
-    try {
-      const response = await fetch("/api/admin/setup-status", {
-        credentials: "same-origin",
-        cache: "no-store"
-      });
-      if (!response.ok) {
-        throw new Error(`Unable to verify enrollment status (HTTP ${response.status}).`);
-      }
-      const data = await response.json();
-      setView(data.setup_required ? "setup" : "locked");
-    } catch (error) {
+    const { available, ok, status } = await isEnrollmentAvailable();
+    if (ok && !available) {
+      window.location.replace("/admin.html");
+      return;
+    }
+    if (!ok) {
+      googleStep.classList.add("is-hidden");
+      form.classList.add("is-hidden");
       setView("setup");
       showFeedback(
-        error.message || "Unable to verify enrollment status with the backend.",
+        status
+          ? `Unable to verify enrollment status (HTTP ${status}).`
+          : "Unable to verify enrollment status with the backend.",
         "error"
       );
+      return;
     }
+    googleStep.classList.remove("is-hidden");
+    setView("setup");
   };
 
   if (verifyGoogleBtn) {
@@ -146,7 +149,7 @@ function initAdminSetup() {
         const data = await response.json().catch(() => null);
         if (response.status === 409) {
           await firebaseSignOut();
-          setView("locked");
+          window.location.replace("/admin.html");
           return;
         }
         if (!response.ok) {
@@ -216,7 +219,7 @@ function initAdminSetup() {
 
       if (response.status === 409) {
         await firebaseSignOut();
-        setView("locked");
+        window.location.replace("/admin.html");
         return;
       }
 

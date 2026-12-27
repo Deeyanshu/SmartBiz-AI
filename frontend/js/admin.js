@@ -1,5 +1,6 @@
 import {
   firebaseSignOut,
+  isEnrollmentAvailable,
   isGooglePopupInFlight,
   mapFirebaseError,
   signInWithEmail,
@@ -84,6 +85,7 @@ function initAdminPortal() {
   const googleLoginBtn = document.getElementById("googleLoginBtn");
   const loginFeedback = document.getElementById("adminLoginFeedback");
   const setupPrompt = document.getElementById("adminSetupPrompt");
+  const createAccountRow = document.getElementById("adminCreateAccountRow");
   const emailInput = document.getElementById("adminEmail");
   const passwordInput = document.getElementById("adminPassword");
   const rememberMeInput = document.getElementById("adminRememberMe");
@@ -127,6 +129,11 @@ function initAdminPortal() {
     authRequestInFlight = busy;
     if (loginBtn) loginBtn.disabled = busy;
     if (googleLoginBtn) googleLoginBtn.disabled = busy;
+  };
+
+  const setRegistrationVisible = (visible) => {
+    if (setupPrompt) setupPrompt.classList.toggle("is-hidden", !visible);
+    if (createAccountRow) createAccountRow.classList.toggle("is-hidden", !visible);
   };
 
   const setView = (view) => {
@@ -254,6 +261,7 @@ function initAdminPortal() {
     csrfToken = "";
     tableBody.textContent = "";
     closeDeleteModal();
+    setRegistrationVisible(false);
     setView("login");
   };
 
@@ -378,19 +386,14 @@ function initAdminPortal() {
   };
 
   const checkSetupStatus = async () => {
-    if (!setupPrompt) return;
-    try {
-      const response = await fetch("/api/admin/setup-status", { credentials: "same-origin" });
-      if (!response.ok) return;
-      const data = await response.json();
-      setupPrompt.classList.toggle("is-hidden", !data.setup_required);
-    } catch {
-      // Leave prompt hidden on network errors
-    }
+    setRegistrationVisible(false);
+    const { available } = await isEnrollmentAvailable();
+    setRegistrationVisible(available);
   };
 
   const checkSession = async () => {
     setView("loading");
+    setRegistrationVisible(false);
     try {
       const response = await fetch("/api/admin/me", { credentials: "same-origin" });
       if (!response.ok) {
@@ -403,10 +406,11 @@ function initAdminPortal() {
       if (adminUserNameEl) {
         adminUserNameEl.textContent = data.email || data.username || "Administrator";
       }
-      if (setupPrompt) setupPrompt.classList.add("is-hidden");
+      setRegistrationVisible(false);
       setView("dashboard");
       await fetchEnquiries();
     } catch {
+      setRegistrationVisible(false);
       setView("login");
     }
   };
@@ -433,7 +437,7 @@ function initAdminPortal() {
     if (adminUserNameEl && data) {
       adminUserNameEl.textContent = data.email || data.username || "Administrator";
     }
-    if (setupPrompt) setupPrompt.classList.add("is-hidden");
+    setRegistrationVisible(false);
     setView("dashboard");
     showActionFeedback("");
     await fetchEnquiries();

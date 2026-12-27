@@ -412,3 +412,26 @@ class SmartBizFirebaseAuthTests(unittest.TestCase):
         self.assertIn("If an account matches this email address", js_text)
         self.assertNotIn("brevo", js_text.lower())
         self.assertNotIn("resetCode", html_text)
+
+    def test_registration_links_hidden_by_default_and_gated_by_setup_status(self):
+        """Create Account links stay hidden while loading/enrolled/failed and setup redirects when enrolled."""
+        root = Path(__file__).resolve().parent.parent
+        admin_html = (root / "frontend" / "admin.html").read_text(encoding="utf-8")
+        forgot_html = (root / "frontend" / "forgot-password.html").read_text(encoding="utf-8")
+        fc_js = (root / "frontend" / "js" / "firebase-client.js").read_text(encoding="utf-8")
+        admin_js = (root / "frontend" / "js" / "admin.js").read_text(encoding="utf-8")
+        forgot_js = (root / "frontend" / "js" / "forgot-password.js").read_text(encoding="utf-8")
+        setup_js = (root / "frontend" / "js" / "admin-setup.js").read_text(encoding="utf-8")
+
+        # Default HTML hides registration elements until setup-status explicitly permits enrollment
+        self.assertIn('id="adminCreateAccountRow"', admin_html)
+        self.assertIn('class="admin-secondary-links admin-auth-links is-hidden" id="adminCreateAccountRow"', admin_html)
+        self.assertIn('class="admin-setup-notice is-hidden" id="adminSetupPrompt"', admin_html)
+        self.assertIn('class="text-link-btn is-hidden" id="forgotCreateAccountLink"', forgot_html)
+
+        # Shared check enforces setup_required === true && enrolled === false and fail-closed on errors
+        self.assertIn("data.setup_required === true && data.enrolled === false", fc_js)
+        self.assertIn("isEnrollmentAvailable", admin_js)
+        self.assertIn("isEnrollmentAvailable", forgot_js)
+        self.assertIn("isEnrollmentAvailable", setup_js)
+        self.assertIn('window.location.replace("/admin.html")', setup_js)

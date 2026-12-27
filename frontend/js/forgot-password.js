@@ -1,4 +1,8 @@
-import { mapFirebaseError, sendResetEmail } from "./firebase-client.js";
+import {
+  isEnrollmentAvailable,
+  mapFirebaseError,
+  sendResetEmail
+} from "./firebase-client.js";
 
 /* ==========================================================================
    SmartBiz AI — Firebase Password Recovery
@@ -51,8 +55,16 @@ function initForgotPassword() {
   const emailInput = document.getElementById("recoveryEmail");
   const submitBtn = document.getElementById("requestResetBtn");
   const feedback = document.getElementById("requestResetFeedback");
+  const createAccountLink = document.getElementById("forgotCreateAccountLink");
 
   if (!form || !emailInput || !feedback) return;
+
+  if (createAccountLink) {
+    createAccountLink.classList.add("is-hidden");
+    isEnrollmentAvailable().then(({ available }) => {
+      createAccountLink.classList.toggle("is-hidden", !available);
+    });
+  }
 
   const setFeedback = (text, kind = "error") => {
     feedback.className = "form-feedback";
