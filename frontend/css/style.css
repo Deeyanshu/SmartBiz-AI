@@ -1090,7 +1090,7 @@ textarea {
 .chat-widget {
   position: fixed;
   right: 24px;
-  bottom: 24px;
+  bottom: 84px;
   z-index: 200;
   display: flex;
   flex-direction: column;
@@ -1122,6 +1122,8 @@ textarea {
 .chat-panel {
   display: none;
   width: min(370px, calc(100vw - 32px));
+  max-height: calc(100vh - 168px);
+  max-height: calc(100dvh - 168px);
   background-color: var(--bg-main);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1186,6 +1188,8 @@ textarea {
 
 .chat-messages {
   padding: 16px;
+  flex: 1 1 auto;
+  min-height: 120px;
   max-height: 260px;
   overflow-y: auto;
   display: flex;
@@ -1200,6 +1204,7 @@ textarea {
   font-size: 0.88rem;
   line-height: 1.5;
   max-width: 88%;
+  overflow-wrap: anywhere;
 }
 
 .chat-msg-bot {
@@ -1207,6 +1212,53 @@ textarea {
   background-color: var(--bg-alt);
   border: 1px solid var(--border);
   color: var(--heading);
+}
+
+.chat-msg-bot p {
+  margin: 0 0 8px 0;
+}
+
+.chat-msg-bot .chat-heading {
+  font-weight: 600;
+  color: var(--heading);
+  margin: 0 0 6px 0;
+}
+
+.chat-msg-bot strong {
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.chat-msg-bot .chat-list {
+  margin: 4px 0 8px 0;
+  padding-left: 18px;
+}
+
+.chat-msg-bot ul.chat-list {
+  list-style-type: disc;
+}
+
+.chat-msg-bot ol.chat-list {
+  list-style-type: decimal;
+}
+
+.chat-msg-bot .chat-list li {
+  margin-bottom: 4px;
+}
+
+.chat-msg-bot .chat-list li:last-child,
+.chat-msg-bot p:last-child,
+.chat-msg-bot .chat-list:last-child {
+  margin-bottom: 0;
+}
+
+.chat-inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82em;
+  background-color: #e2e8f0;
+  color: var(--heading);
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
 .chat-msg-user {
@@ -1991,6 +2043,11 @@ textarea {
 
   .chat-widget {
     right: 16px;
-    bottom: 16px;
+    bottom: 80px;
+  }
+
+  .chat-panel {
+    max-height: calc(100vh - 156px);
+    max-height: calc(100dvh - 156px);
   }
 }

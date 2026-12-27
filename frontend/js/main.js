@@ -125,6 +125,121 @@ function initChatWidget() {
     });
   });
 
+  const appendInlineFormatted = (text, parent) => {
+    const tokenRegex = /(\*\*[^*\n]+?\*\*|\*\S(?:[^*\n]*?\S)?\*|`[^`\n]+?`)/g;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = tokenRegex.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+      const token = match[0];
+      if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+        const strong = document.createElement("strong");
+        strong.textContent = token.slice(2, -2);
+        parent.appendChild(strong);
+      } else if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
+        const em = document.createElement("em");
+        em.textContent = token.slice(1, -1);
+        parent.appendChild(em);
+      } else if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
+        const code = document.createElement("code");
+        code.className = "chat-inline-code";
+        code.textContent = token.slice(1, -1);
+        parent.appendChild(code);
+      } else {
+        parent.appendChild(document.createTextNode(token));
+      }
+      lastIndex = tokenRegex.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  };
+
+  const buildFormattedMessageFragment = (rawText) => {
+    const fragment = document.createDocumentFragment();
+    const lines = String(rawText || "").replace(/\r\n?/g, "\n").split("\n");
+
+    let paragraphLines = [];
+    let activeList = null;
+    let activeListType = "";
+
+    const flushParagraph = () => {
+      if (paragraphLines.length === 0) return;
+      const p = document.createElement("p");
+      appendInlineFormatted(paragraphLines.join(" "), p);
+      fragment.appendChild(p);
+      paragraphLines = [];
+    };
+
+    const flushList = () => {
+      if (!activeList) return;
+      fragment.appendChild(activeList);
+      activeList = null;
+      activeListType = "";
+    };
+
+    lines.forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        flushParagraph();
+        flushList();
+        return;
+      }
+
+      const headingMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+      if (headingMatch) {
+        flushParagraph();
+        flushList();
+        const h = document.createElement("p");
+        h.className = "chat-heading";
+        appendInlineFormatted(headingMatch[1], h);
+        fragment.appendChild(h);
+        return;
+      }
+
+      const bulletMatch = line.match(/^\s*[-*•]\s+(.+)$/);
+      if (bulletMatch) {
+        flushParagraph();
+        if (activeListType !== "ul") {
+          flushList();
+          activeList = document.createElement("ul");
+          activeList.className = "chat-list";
+          activeListType = "ul";
+        }
+        const li = document.createElement("li");
+        appendInlineFormatted(bulletMatch[1].trim(), li);
+        activeList.appendChild(li);
+        return;
+      }
+
+      const orderedMatch = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (orderedMatch) {
+        flushParagraph();
+        if (activeListType !== "ol") {
+          flushList();
+          activeList = document.createElement("ol");
+          activeList.className = "chat-list";
+          activeListType = "ol";
+        }
+        const li = document.createElement("li");
+        appendInlineFormatted(orderedMatch[1].trim(), li);
+        activeList.appendChild(li);
+        return;
+      }
+
+      flushList();
+      paragraphLines.push(trimmed);
+    });
+
+    flushParagraph();
+    flushList();
+    return fragment;
+  };
+
   const appendMessage = (text, sender, isError = false) => {
     const div = document.createElement("div");
     div.className = `chat-msg ${sender === "user" ? "chat-msg-user" : "chat-msg-bot"}`;
@@ -133,8 +248,12 @@ function initChatWidget() {
       div.style.borderColor = "#fecaca";
       div.style.color = "#b91c1c";
       div.setAttribute("role", "alert");
+      div.textContent = text;
+    } else if (sender === "bot") {
+      div.appendChild(buildFormattedMessageFragment(text));
+    } else {
+      div.textContent = text;
     }
-    div.textContent = text;
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
     return div;
