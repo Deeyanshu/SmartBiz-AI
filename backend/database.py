@@ -1,4 +1,4 @@
-"""SmartBiz AI — SQLite database setup and enquiry persistence."""
+"""SmartBiz AI — PostgreSQL (Supabase Transaction Pooler) and SQLite database layer."""
 
 import logging
 import os
@@ -7,23 +7,53 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:  # pragma: no cover - handled cleanly if psycopg is not installed
+    psycopg = None  # type: ignore[assignment]
+    dict_row = None  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+ENV_PATH = ROOT_DIR / ".env"
 DEFAULT_DB_PATH = Path("backend/smartbiz.db")
+
+_INITIALIZED_TARGETS: set[str] = set()
 
 
 class DatabaseError(RuntimeError):
-    """Raised when a local database operation fails."""
+    """Raised when a database operation fails."""
 
 
 class AdminAlreadyExistsError(RuntimeError):
     """Raised when attempting first-time setup after an admin already exists."""
 
 
+def get_database_url() -> str | None:
+    """Return the configured PostgreSQL DATABASE_URL from env/.env, or None for SQLite."""
+    load_dotenv(dotenv_path=ENV_PATH)
+    raw_url = (os.getenv("DATABASE_URL") or "").strip()
+    if not raw_url:
+        return None
+    if raw_url.startswith("postgres://"):
+        raw_url = "postgresql://" + raw_url[len("postgres://") :]
+    return raw_url
+
+
+def is_postgres() -> bool:
+    """Return True when PostgreSQL (DATABASE_URL) is configured."""
+    return get_database_url() is not None
+
+
 def get_database_path() -> Path:
     """Resolve the configured SQLite database file path."""
+    load_dotenv(dotenv_path=ENV_PATH)
     raw_path = (os.getenv("DATABASE_PATH") or "").strip()
     configured = Path(raw_path) if raw_path else DEFAULT_DB_PATH
     if not configured.is_absolute():
@@ -31,7 +61,7 @@ def get_database_path() -> Path:
     return configured
 
 
-def _open_connection(db_path: Path) -> sqlite3.Connection:
+def _open_sqlite_connection(db_path: Path) -> sqlite3.Connection:
     """Create a raw SQLite connection after ensuring the parent directory exists."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path, timeout=10)
@@ -40,20 +70,120 @@ def _open_connection(db_path: Path) -> sqlite3.Connection:
 
 
 @contextmanager
-def _connect(db_path: Path) -> Iterator[sqlite3.Connection]:
+def _connect_sqlite(db_path: Path) -> Iterator[sqlite3.Connection]:
     """Yield a SQLite connection and always close it cleanly on exit."""
-    conn = _open_connection(db_path)
+    conn = _open_sqlite_connection(db_path)
     try:
         yield conn
     finally:
         conn.close()
 
 
-def init_db() -> Path:
-    """Create the SQLite database file and enquiries table if missing."""
+@contextmanager
+def _connect_postgres(database_url: str) -> Iterator[Any]:
+    """Yield a psycopg v3 connection configured for Supabase Transaction Pooler."""
+    if psycopg is None or dict_row is None:
+        raise DatabaseError("PostgreSQL driver (psycopg) is not installed.")
+
+    # Supabase Transaction Pooler (PgBouncer) requires disabling automatic prepared
+    # statements (prepare_threshold=None) and enforcing TLS (sslmode="require").
+    conn = psycopg.connect(
+        database_url,
+        prepare_threshold=None,
+        sslmode="require",
+        row_factory=dict_row,
+        connect_timeout=10,
+    )
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def _target_cache_key() -> str:
+    database_url = get_database_url()
+    if database_url is not None:
+        return f"pg:{hash(database_url)}"
+    return f"sqlite:{get_database_path()}"
+
+
+def _ensure_initialized() -> None:
+    """Ensure the active database target has its schema initialized."""
+    database_url = get_database_url()
+    if database_url is not None:
+        key = f"pg:{hash(database_url)}"
+        if key not in _INITIALIZED_TARGETS:
+            init_db()
+    else:
+        db_path = get_database_path()
+        key = f"sqlite:{db_path}"
+        if not db_path.exists() or key not in _INITIALIZED_TARGETS:
+            init_db()
+
+
+def init_db() -> str:
+    """Create database tables and indexes safely for PostgreSQL or SQLite."""
+    database_url = get_database_url()
+
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                with conn.transaction():
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS enquiries (
+                            id SERIAL PRIMARY KEY,
+                            name TEXT NOT NULL,
+                            email TEXT NOT NULL,
+                            service TEXT NOT NULL,
+                            message TEXT NOT NULL,
+                            status TEXT NOT NULL DEFAULT 'new',
+                            created_at TEXT NOT NULL
+                        )
+                        """
+                    )
+                    conn.execute(
+                        """
+                        CREATE INDEX IF NOT EXISTS idx_enquiries_status
+                        ON enquiries (status)
+                        """
+                    )
+                    conn.execute(
+                        """
+                        CREATE INDEX IF NOT EXISTS idx_enquiries_created_at
+                        ON enquiries (created_at DESC, id DESC)
+                        """
+                    )
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS admin_users (
+                            id SERIAL PRIMARY KEY,
+                            username TEXT NOT NULL UNIQUE,
+                            password_hash TEXT NOT NULL,
+                            created_at TEXT NOT NULL
+                        )
+                        """
+                    )
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS app_settings (
+                            key TEXT PRIMARY KEY,
+                            value TEXT NOT NULL,
+                            updated_at TEXT NOT NULL
+                        )
+                        """
+                    )
+            _INITIALIZED_TARGETS.add(f"pg:{hash(database_url)}")
+            return "postgresql"
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to initialize PostgreSQL database (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to initialize enquiry storage.") from exc
+
     db_path = get_database_path()
     try:
-        with _connect(db_path) as conn:
+        with _connect_sqlite(db_path) as conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS enquiries (
@@ -65,6 +195,18 @@ def init_db() -> Path:
                     status TEXT NOT NULL DEFAULT 'new',
                     created_at TEXT NOT NULL
                 )
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_enquiries_status
+                ON enquiries (status)
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_enquiries_created_at
+                ON enquiries (created_at DESC, id DESC)
                 """
             )
             conn.execute(
@@ -87,20 +229,43 @@ def init_db() -> Path:
                 """
             )
             conn.commit()
+        _INITIALIZED_TARGETS.add(f"sqlite:{db_path}")
+        return str(db_path)
     except sqlite3.Error as exc:
-        logger.error("Failed to initialize enquiries database (%s)", type(exc).__name__)
+        logger.error("Failed to initialize SQLite database (%s)", type(exc).__name__)
         raise DatabaseError("Unable to initialize enquiry storage.") from exc
-
-    return db_path
 
 
 def save_enquiry(name: str, email: str, service: str, message: str) -> int:
     """Persist a validated customer enquiry and return its generated row ID."""
-    db_path = init_db()
+    _ensure_initialized()
     created_at = datetime.now(timezone.utc).isoformat()
+    database_url = get_database_url()
 
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                with conn.transaction():
+                    row = conn.execute(
+                        """
+                        INSERT INTO enquiries (name, email, service, message, status, created_at)
+                        VALUES (%s, %s, %s, %s, 'new', %s)
+                        RETURNING id
+                        """,
+                        (name, email, service, message, created_at),
+                    ).fetchone()
+                    if not row:
+                        raise DatabaseError("Unable to save enquiry at this time.")
+                    return int(row["id"])
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to save enquiry record in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to save enquiry at this time.") from exc
+
+    db_path = get_database_path()
     try:
-        with _connect(db_path) as conn:
+        with _connect_sqlite(db_path) as conn:
             cursor = conn.execute(
                 """
                 INSERT INTO enquiries (name, email, service, message, status, created_at)
@@ -111,12 +276,12 @@ def save_enquiry(name: str, email: str, service: str, message: str) -> int:
             conn.commit()
             return int(cursor.lastrowid)
     except sqlite3.Error as exc:
-        logger.error("Failed to save enquiry record (%s)", type(exc).__name__)
+        logger.error("Failed to save enquiry record in SQLite (%s)", type(exc).__name__)
         raise DatabaseError("Unable to save enquiry at this time.") from exc
 
 
 def _escape_like(term: str) -> str:
-    """Escape SQLite LIKE wildcard characters."""
+    """Escape LIKE/ILIKE wildcard characters."""
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
@@ -125,15 +290,69 @@ def list_enquiries(
     search: str | None = None,
 ) -> tuple[list[dict[str, object]], dict[str, int]]:
     """Return filtered enquiries (newest first) alongside total/new/reviewed counts."""
-    db_path = init_db()
-    where_clauses: list[str] = []
-    params: list[object] = []
+    _ensure_initialized()
+    database_url = get_database_url()
+    clean_search = (search or "").strip()
+
+    if database_url is not None:
+        where_clauses: list[str] = []
+        params: list[object] = []
+
+        if status_filter in {"new", "reviewed"}:
+            where_clauses.append("status = %s")
+            params.append(status_filter)
+
+        if clean_search:
+            pattern = f"%{_escape_like(clean_search)}%"
+            where_clauses.append(
+                "(name ILIKE %s ESCAPE '\\' OR email ILIKE %s ESCAPE '\\' OR service ILIKE %s ESCAPE '\\' OR message ILIKE %s ESCAPE '\\')"
+            )
+            params.extend([pattern, pattern, pattern, pattern])
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+
+        try:
+            with _connect_postgres(database_url) as conn:
+                counts_row = conn.execute(
+                    """
+                    SELECT
+                        COUNT(*) AS total,
+                        COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS new_count,
+                        COALESCE(SUM(CASE WHEN status = 'reviewed' THEN 1 ELSE 0 END), 0) AS reviewed_count
+                    FROM enquiries
+                    """
+                ).fetchone()
+
+                rows = conn.execute(
+                    f"""
+                    SELECT id, name, email, service, message, status, created_at
+                    FROM enquiries
+                    {where_sql}
+                    ORDER BY created_at DESC, id DESC
+                    """,
+                    params,
+                ).fetchall()
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to list enquiries from PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to load enquiries right now.") from exc
+
+        counts = {
+            "total": int(counts_row["total"]) if counts_row else 0,
+            "new": int(counts_row["new_count"]) if counts_row else 0,
+            "reviewed": int(counts_row["reviewed_count"]) if counts_row else 0,
+        }
+        return [dict(row) for row in rows], counts
+
+    db_path = get_database_path()
+    where_clauses = []
+    params = []
 
     if status_filter in {"new", "reviewed"}:
         where_clauses.append("status = ?")
         params.append(status_filter)
 
-    clean_search = (search or "").strip()
     if clean_search:
         pattern = f"%{_escape_like(clean_search)}%"
         where_clauses.append(
@@ -144,7 +363,7 @@ def list_enquiries(
     where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
 
     try:
-        with _connect(db_path) as conn:
+        with _connect_sqlite(db_path) as conn:
             counts_row = conn.execute(
                 """
                 SELECT
@@ -165,7 +384,7 @@ def list_enquiries(
                 params,
             ).fetchall()
     except sqlite3.Error as exc:
-        logger.error("Failed to list enquiries (%s)", type(exc).__name__)
+        logger.error("Failed to list enquiries from SQLite (%s)", type(exc).__name__)
         raise DatabaseError("Unable to load enquiries right now.") from exc
 
     counts = {
@@ -173,8 +392,7 @@ def list_enquiries(
         "new": int(counts_row["new_count"]) if counts_row else 0,
         "reviewed": int(counts_row["reviewed_count"]) if counts_row else 0,
     }
-    enquiries = [dict(row) for row in rows]
-    return enquiries, counts
+    return [dict(row) for row in rows], counts
 
 
 def update_enquiry_status(enquiry_id: int, status: str) -> dict[str, object] | None:
@@ -182,9 +400,32 @@ def update_enquiry_status(enquiry_id: int, status: str) -> dict[str, object] | N
     if status not in {"new", "reviewed"}:
         raise ValueError("Invalid enquiry status.")
 
-    db_path = init_db()
+    _ensure_initialized()
+    database_url = get_database_url()
+
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                with conn.transaction():
+                    row = conn.execute(
+                        """
+                        UPDATE enquiries
+                        SET status = %s
+                        WHERE id = %s
+                        RETURNING id, name, email, service, message, status, created_at
+                        """,
+                        (status, enquiry_id),
+                    ).fetchone()
+                    return dict(row) if row else None
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to update enquiry status in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to update enquiry status.") from exc
+
+    db_path = get_database_path()
     try:
-        with _connect(db_path) as conn:
+        with _connect_sqlite(db_path) as conn:
             cursor = conn.execute(
                 "UPDATE enquiries SET status = ? WHERE id = ?",
                 (status, enquiry_id),
@@ -203,15 +444,33 @@ def update_enquiry_status(enquiry_id: int, status: str) -> dict[str, object] | N
             ).fetchone()
             return dict(row) if row else None
     except sqlite3.Error as exc:
-        logger.error("Failed to update enquiry status (%s)", type(exc).__name__)
+        logger.error("Failed to update enquiry status in SQLite (%s)", type(exc).__name__)
         raise DatabaseError("Unable to update enquiry status.") from exc
 
 
 def delete_enquiry(enquiry_id: int) -> bool:
     """Delete an enquiry by ID and return True if a row was removed."""
-    db_path = init_db()
+    _ensure_initialized()
+    database_url = get_database_url()
+
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                with conn.transaction():
+                    cursor = conn.execute(
+                        "DELETE FROM enquiries WHERE id = %s",
+                        (enquiry_id,),
+                    )
+                    return bool(cursor.rowcount and cursor.rowcount > 0)
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to delete enquiry from PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to delete enquiry.") from exc
+
+    db_path = get_database_path()
     try:
-        with _connect(db_path) as conn:
+        with _connect_sqlite(db_path) as conn:
             cursor = conn.execute(
                 "DELETE FROM enquiries WHERE id = ?",
                 (enquiry_id,),
@@ -219,27 +478,62 @@ def delete_enquiry(enquiry_id: int) -> bool:
             conn.commit()
             return cursor.rowcount > 0
     except sqlite3.Error as exc:
-        logger.error("Failed to delete enquiry (%s)", type(exc).__name__)
+        logger.error("Failed to delete enquiry from SQLite (%s)", type(exc).__name__)
         raise DatabaseError("Unable to delete enquiry.") from exc
 
 
 def has_admin_user() -> bool:
-    """Return True if at least one admin user exists in SQLite."""
-    db_path = init_db()
+    """Return True if at least one admin user exists in the database."""
+    _ensure_initialized()
+    database_url = get_database_url()
+
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                row = conn.execute("SELECT COUNT(*) AS cnt FROM admin_users").fetchone()
+                return bool(row and int(row["cnt"]) > 0)
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to check admin account status in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to verify admin setup status.") from exc
+
+    db_path = get_database_path()
     try:
-        with _connect(db_path) as conn:
+        with _connect_sqlite(db_path) as conn:
             row = conn.execute("SELECT COUNT(*) AS cnt FROM admin_users").fetchone()
             return bool(row and int(row["cnt"]) > 0)
     except sqlite3.Error as exc:
-        logger.error("Failed to check admin account status (%s)", type(exc).__name__)
+        logger.error("Failed to check admin account status in SQLite (%s)", type(exc).__name__)
         raise DatabaseError("Unable to verify admin setup status.") from exc
 
 
 def get_admin_user() -> dict[str, str] | None:
-    """Return the first configured admin record from SQLite for backend verification."""
-    db_path = init_db()
+    """Return the first configured admin record for backend verification."""
+    _ensure_initialized()
+    database_url = get_database_url()
+
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                row = conn.execute(
+                    "SELECT username, password_hash FROM admin_users ORDER BY id ASC LIMIT 1"
+                ).fetchone()
+                if not row:
+                    return None
+                return {
+                    "username": str(row["username"]),
+                    "password_hash": str(row["password_hash"]),
+                }
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to load admin record from PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to load admin credentials.") from exc
+
+    db_path = get_database_path()
     try:
-        with _connect(db_path) as conn:
+        with _connect_sqlite(db_path) as conn:
             row = conn.execute(
                 "SELECT username, password_hash FROM admin_users ORDER BY id ASC LIMIT 1"
             ).fetchone()
@@ -250,15 +544,42 @@ def get_admin_user() -> dict[str, str] | None:
                 "password_hash": str(row["password_hash"]),
             }
     except sqlite3.Error as exc:
-        logger.error("Failed to load admin record (%s)", type(exc).__name__)
+        logger.error("Failed to load admin record from SQLite (%s)", type(exc).__name__)
         raise DatabaseError("Unable to load admin credentials.") from exc
 
 
 def create_first_admin(username: str, password_hash: str) -> None:
     """Atomically insert the sole admin user if no admin exists yet."""
-    db_path = init_db()
+    _ensure_initialized()
     created_at = datetime.now(timezone.utc).isoformat()
-    conn = _open_connection(db_path)
+    database_url = get_database_url()
+
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                with conn.transaction():
+                    conn.execute("LOCK TABLE admin_users IN EXCLUSIVE MODE")
+                    row = conn.execute("SELECT COUNT(*) AS cnt FROM admin_users").fetchone()
+                    if row and int(row["cnt"]) > 0:
+                        raise AdminAlreadyExistsError(
+                            "An administrator account is already configured."
+                        )
+                    conn.execute(
+                        """
+                        INSERT INTO admin_users (username, password_hash, created_at)
+                        VALUES (%s, %s, %s)
+                        """,
+                        (username, password_hash, created_at),
+                    )
+                return
+        except (AdminAlreadyExistsError, DatabaseError):
+            raise
+        except Exception as exc:
+            logger.error("Failed to create admin account in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to complete admin setup.") from exc
+
+    db_path = get_database_path()
+    conn = _open_sqlite_connection(db_path)
     try:
         conn.isolation_level = None
         conn.execute("BEGIN IMMEDIATE")
@@ -282,16 +603,45 @@ def create_first_admin(username: str, password_hash: str) -> None:
             conn.execute("ROLLBACK")
         except sqlite3.Error:
             pass
-        logger.error("Failed to create admin account (%s)", type(exc).__name__)
+        logger.error("Failed to create admin account in SQLite (%s)", type(exc).__name__)
         raise DatabaseError("Unable to complete admin setup.") from exc
     finally:
         conn.close()
 
 
 def get_or_create_secret_key(generator_fn: Callable[[], str]) -> str:
-    """Return a persisted secret key from SQLite app_settings, generating one if absent."""
-    db_path = init_db()
-    conn = _open_connection(db_path)
+    """Return a persisted secret key from app_settings, generating one if absent."""
+    _ensure_initialized()
+    database_url = get_database_url()
+
+    if database_url is not None:
+        candidate_secret = generator_fn()
+        updated_at = datetime.now(timezone.utc).isoformat()
+        try:
+            with _connect_postgres(database_url) as conn:
+                with conn.transaction():
+                    conn.execute(
+                        """
+                        INSERT INTO app_settings (key, value, updated_at)
+                        VALUES ('secret_key', %s, %s)
+                        ON CONFLICT (key) DO NOTHING
+                        """,
+                        (candidate_secret, updated_at),
+                    )
+                    row = conn.execute(
+                        "SELECT value FROM app_settings WHERE key = 'secret_key'"
+                    ).fetchone()
+                    if not row or not str(row["value"]).strip():
+                        raise DatabaseError("Unable to configure session signing key.")
+                    return str(row["value"]).strip()
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to access persisted secret key in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to configure session signing key.") from exc
+
+    db_path = get_database_path()
+    conn = _open_sqlite_connection(db_path)
     try:
         conn.isolation_level = None
         conn.execute("BEGIN IMMEDIATE")
@@ -318,7 +668,7 @@ def get_or_create_secret_key(generator_fn: Callable[[], str]) -> str:
             conn.execute("ROLLBACK")
         except sqlite3.Error:
             pass
-        logger.error("Failed to access persisted secret key (%s)", type(exc).__name__)
+        logger.error("Failed to access persisted secret key in SQLite (%s)", type(exc).__name__)
         raise DatabaseError("Unable to configure session signing key.") from exc
     finally:
         conn.close()

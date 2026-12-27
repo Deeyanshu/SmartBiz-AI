@@ -49,7 +49,7 @@ EMAIL_REGEX = re.compile(
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Ensure local SQLite storage is ready on application startup."""
+    """Ensure database tables and indexes are initialized on application startup."""
     init_db()
     yield
 
@@ -175,7 +175,7 @@ def chat_endpoint(payload: ChatRequest) -> ChatResponse:
 
 @app.post("/api/enquiries", response_model=EnquiryResponse, status_code=201)
 def create_enquiry(payload: EnquiryRequest) -> EnquiryResponse:
-    """Validate and persist a customer enquiry in SQLite."""
+    """Validate and persist a customer enquiry in the configured database."""
     try:
         enquiry_id = save_enquiry(
             name=payload.name,
