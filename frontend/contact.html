@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact SmartBiz AI — Project Enquiries &amp; AI Assistance</title>
+  <meta name="description" content="Contact SmartBiz AI to discuss custom web development, AI customer support, business automation, UI/UX design, technical SEO, or website maintenance." />
+  <meta name="keywords" content="Contact SmartBiz AI, project enquiry, web development consultation, AI assistant support" />
+  <meta property="og:site_name" content="SmartBiz AI" />
+  <meta property="og:title" content="Contact SmartBiz AI — Project Enquiries &amp; AI Assistance" />
+  <meta property="og:description" content="Submit a project enquiry or speak with our Gemini-powered AI Customer Assistant." />
+  <meta property="og:type" content="website" />
+  <!-- Replace YOUR-DOMAIN-HERE with your live website URL once deployed -->
+  <meta property="og:url" content="https://YOUR-DOMAIN-HERE/contact.html" />
+  <meta property="og:image" content="https://YOUR-DOMAIN-HERE/assets/favicon.svg" />
+  <link rel="canonical" href="https://YOUR-DOMAIN-HERE/contact.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Header / Navigation -->
+  <header class="site-header" id="siteHeader">
+    <div class="container nav-container">
+      <a href="index.html" class="brand" aria-label="SmartBiz AI Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 4.5L18.5 9.4l-4.6 1.9L12 15.8l-1.9-4.5L5.5 9.4l4.6-1.9L12 3z" />
+            <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
+          </svg>
+        </span>
+        <span class="brand-text">SmartBiz <span class="brand-accent">AI</span></span>
+      </a>
+
+      <button
+        class="nav-toggle"
+        id="navToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="primaryNav"
+      >
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+      </button>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="Primary Navigation">
+        <ul class="nav-list">
+          <li><a href="index.html" class="nav-link">Home</a></li>
+          <li><a href="about.html" class="nav-link">About</a></li>
+          <li><a href="services.html" class="nav-link">Services</a></li>
+          <li><a href="contact.html" class="nav-link active" aria-current="page">Contact</a></li>
+        </ul>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="navChatBtn" data-open-chat>Ask AI Assistant</button>
+          <a href="services.html" class="btn btn-primary btn-sm">View Services</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Page Hero -->
+    <section class="page-hero">
+      <div class="hero-accent-bg" aria-hidden="true"></div>
+      <div class="container page-hero-inner">
+        <div class="eyebrow-badge">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span>Contact SmartBiz AI</span>
+        </div>
+        <h1 class="page-hero-title">Start a conversation about your next digital project</h1>
+        <p class="page-hero-subtitle">
+          Share your project requirements using the enquiry form below or ask our AI Customer Assistant for immediate service guidance.
+        </p>
+      </div>
+    </section>
+
+    <!-- Contact Form & Channels -->
+    <section class="section section-alt">
+      <div class="container contact-layout">
+        <div class="info-stack">
+          <div class="channel-card">
+            <span class="section-tag">Instant Guidance</span>
+            <h2 class="channel-title-lg">AI Customer Assistant</h2>
+            <p class="channel-desc">
+              Need quick clarification on web development, AI integration, SEO, or website maintenance? Our Gemini-powered assistant is available right on this page.
+            </p>
+            <button type="button" class="btn btn-outline btn-sm" data-open-chat>Open AI Assistant</button>
+          </div>
+
+          <div class="channel-card">
+            <span class="section-tag">Direct Messaging</span>
+            <h2 class="channel-title-lg">WhatsApp Channel</h2>
+            <p class="channel-desc">
+              Launch a direct WhatsApp conversation as soon as your business WhatsApp number is configured in environment settings.
+            </p>
+            <button
+              type="button"
+              class="btn btn-whatsapp btn-sm"
+              id="whatsappCtaBtn"
+              data-whatsapp-number=""
+            >
+              Chat on WhatsApp
+            </button>
+            <span class="channel-status" id="whatsappStatus" role="status" aria-live="polite"></span>
+          </div>
+
+          <div class="channel-card">
+            <h2 class="channel-title-lg">Helpful Details to Share</h2>
+            <ul class="service-points">
+              <li>Primary business objective for your website or automation</li>
+              <li>Specific services you are considering</li>
+              <li>Any existing site or technical tools you already use</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="cta-form-card">
+          <h2 class="form-card-title">Project Enquiry Form</h2>
+          <p class="form-card-subtitle">
+            Complete all fields below so we can understand your requirements clearly.
+          </p>
+          <form id="contactEnquiryForm" data-enquiry-form novalidate>
+            <div class="form-group">
+              <label for="contactName">Name</label>
+              <input type="text" id="contactName" name="name" placeholder="Your full name" required />
+            </div>
+
+            <div class="form-group">
+              <label for="contactEmail">Email</label>
+              <input type="email" id="contactEmail" name="email" placeholder="you@company.com" required />
+            </div>
+
+            <div class="form-group">
+              <label for="contactService">Service Required</label>
+              <select id="contactService" name="service" required>
+                <option value="">Select a service</option>
+                <option value="Custom Web Development">Custom Web Development</option>
+                <option value="AI Customer Support">AI Customer Support</option>
+                <option value="Business Automation">Business Automation</option>
+                <option value="UI/UX and SaaS Design">UI/UX and SaaS Design</option>
+                <option value="Technical SEO and Digital Growth">Technical SEO and Digital Growth</option>
+                <option value="Website Maintenance">Website Maintenance</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="contactMessage">Message</label>
+              <textarea
+                id="contactMessage"
+                name="message"
+                rows="5"
+                placeholder="Tell us about your project goals, features needed, and any key questions..."
+                required
+              ></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full btn-lg">Submit Enquiry</button>
+            <p class="form-feedback" id="contactFormFeedback" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Light Theme Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 4.5L18.5 9.4l-4.6 1.9L12 15.8l-1.9-4.5L5.5 9.4l4.6-1.9L12 3z" />
+            </svg>
+          </span>
+          <span class="brand-text">SmartBiz <span class="brand-accent">AI</span></span>
+        </a>
+        <p class="footer-desc">
+          Modern web engineering, conversion-focused design, and intelligent AI customer assistants for growing businesses.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h3 class="footer-heading">Company</h3>
+        <ul class="footer-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="services.html">Services</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h3 class="footer-heading">Services</h3>
+        <ul class="footer-links">
+          <li><a href="services.html">Web Development</a></li>
+          <li><a href="services.html">AI Customer Support</a></li>
+          <li><a href="services.html">Business Automation</a></li>
+          <li><a href="services.html">UI/UX &amp; SaaS Design</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h3 class="footer-heading">Connect</h3>
+        <ul class="footer-links">
+          <li><a href="contact.html">Enquiry Form</a></li>
+          <li><button type="button" class="footer-link-btn" id="footerChatBtn" data-open-chat>AI Assistant</button></li>
+          <li><a href="admin.html">Admin Portal</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>&copy; <span id="currentYear">2026</span> SmartBiz AI. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Floating AI Customer Assistant Widget -->
+  <div class="chat-widget" id="chatWidget">
+    <div class="chat-panel" id="chatPanel" role="dialog" aria-labelledby="chatWidgetTitle" aria-hidden="true">
+      <div class="chat-panel-header">
+        <div class="chat-header-info">
+          <span class="chat-avatar" aria-hidden="true">AI</span>
+          <div>
+            <h2 class="chat-title" id="chatWidgetTitle">SmartBiz AI Assistant</h2>
+            <p class="chat-subtitle">Ask about our services &amp; solutions</p>
+          </div>
+        </div>
+        <button type="button" class="chat-close-btn" id="chatCloseBtn" aria-label="Close AI Assistant">
+          &times;
+        </button>
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-msg chat-msg-bot">
+          Hello! Welcome to SmartBiz AI. How can I assist you while you prepare your project enquiry?
+        </div>
+      </div>
+
+      <div class="chat-suggestions" aria-label="Suggested questions">
+        <button type="button" class="chip-btn" data-prompt="What services does SmartBiz AI offer?">Our services</button>
+        <button type="button" class="chip-btn" data-prompt="How can I prepare details for a new website project?">Project scoping</button>
+        <button type="button" class="chip-btn" data-prompt="Do you offer AI Customer Support and SEO together?">AI &amp; SEO</button>
+      </div>
+
+      <form class="chat-input-form" id="chatForm">
+        <label for="chatInput" class="sr-only">Type your message</label>
+        <input
+          type="text"
+          id="chatInput"
+          class="chat-input"
+          placeholder="Ask a question..."
+          autocomplete="off"
+          required
+        />
+        <button type="submit" class="btn btn-primary btn-sm">Send</button>
+      </form>
+    </div>
+
+    <button
+      type="button"
+      class="chat-launcher"
+      id="chatLauncher"
+      aria-label="Open SmartBiz AI Assistant"
+      aria-expanded="false"
+      aria-controls="chatPanel"
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <span class="chat-launcher-label">Ask AI</span>
+    </button>
+  </div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

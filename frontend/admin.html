@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin Dashboard — SmartBiz AI</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="admin-body">
+  <!-- Header / Navigation -->
+  <header class="site-header" id="siteHeader">
+    <div class="container nav-container">
+      <a href="index.html" class="brand" aria-label="SmartBiz AI Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 4.5L18.5 9.4l-4.6 1.9L12 15.8l-1.9-4.5L5.5 9.4l4.6-1.9L12 3z" />
+            <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
+          </svg>
+        </span>
+        <span class="brand-text">SmartBiz <span class="brand-accent">AI</span></span>
+      </a>
+
+      <button
+        class="nav-toggle"
+        id="navToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="primaryNav"
+      >
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+      </button>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="Primary Navigation">
+        <ul class="nav-list">
+          <li><a href="index.html" class="nav-link">Home</a></li>
+          <li><a href="about.html" class="nav-link">About</a></li>
+          <li><a href="services.html" class="nav-link">Services</a></li>
+          <li><a href="contact.html" class="nav-link">Contact</a></li>
+          <li><a href="admin.html" class="nav-link active" aria-current="page">Admin</a></li>
+        </ul>
+        <div class="nav-actions">
+          <a href="index.html" class="btn btn-secondary btn-sm">Public Site</a>
+          <button type="button" class="btn btn-outline btn-sm is-hidden" id="navLogoutBtn">Sign Out</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <!-- Loading State -->
+    <section class="admin-loading" id="adminLoadingSection">
+      <div class="container">
+        <p class="admin-loading-text">Verifying session...</p>
+      </div>
+    </section>
+
+    <!-- Admin Login View -->
+    <section class="admin-login-section is-hidden" id="adminLoginSection">
+      <div class="container admin-login-wrap">
+        <div class="admin-login-card">
+          <span class="section-tag">Admin Portal</span>
+          <h1 class="admin-login-title">Sign in to SmartBiz AI</h1>
+          <p class="admin-login-subtitle">
+            Authenticate with your administrator credentials to manage incoming customer enquiries.
+          </p>
+
+          <form id="adminLoginForm" novalidate>
+            <div class="form-group">
+              <label for="adminUsername">Username</label>
+              <input
+                type="text"
+                id="adminUsername"
+                name="username"
+                autocomplete="username"
+                placeholder="Enter admin username"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="adminPassword">Password</label>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="adminPassword"
+                  name="password"
+                  autocomplete="current-password"
+                  placeholder="Enter admin password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="password-toggle-btn"
+                  data-password-toggle="adminPassword"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg class="icon-eye-off is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full btn-lg" id="adminLoginBtn">
+              Sign In
+            </button>
+            <p class="form-feedback" id="adminLoginFeedback" role="alert" aria-live="polite"></p>
+          </form>
+
+          <div class="admin-setup-notice is-hidden" id="adminSetupPrompt">
+            <span>First-time setup required.</span>
+            <a href="/admin-setup.html" class="text-link-btn">Create Admin Account &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Authenticated Admin Dashboard View -->
+    <section class="admin-dashboard-section is-hidden" id="adminDashboardSection">
+      <div class="container">
+        <div class="admin-topbar">
+          <div>
+            <span class="section-tag">Enquiry Management</span>
+            <h1 class="admin-page-title">Customer Enquiries</h1>
+            <p class="admin-page-subtitle">
+              Signed in as <strong id="adminUserName">Administrator</strong>
+            </p>
+          </div>
+          <div class="admin-topbar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="adminRefreshBtn">Refresh</button>
+            <button type="button" class="btn btn-outline btn-sm" id="adminLogoutBtn">Sign Out</button>
+          </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="admin-stats-grid">
+          <article class="admin-stat-card">
+            <span class="admin-stat-label">Total Enquiries</span>
+            <strong class="admin-stat-value" id="statTotal">0</strong>
+          </article>
+          <article class="admin-stat-card">
+            <span class="admin-stat-label">New</span>
+            <strong class="admin-stat-value admin-stat-blue" id="statNew">0</strong>
+          </article>
+          <article class="admin-stat-card">
+            <span class="admin-stat-label">Reviewed</span>
+            <strong class="admin-stat-value admin-stat-green" id="statReviewed">0</strong>
+          </article>
+        </div>
+
+        <!-- Filter & Search Controls -->
+        <div class="admin-toolbar">
+          <div class="admin-search-wrap">
+            <label for="adminSearchInput" class="sr-only">Search enquiries</label>
+            <input
+              type="search"
+              id="adminSearchInput"
+              class="admin-search-input"
+              placeholder="Search by customer name, email, service, or message..."
+            />
+          </div>
+          <div class="admin-filter-wrap">
+            <label for="adminStatusFilter" class="admin-filter-label">Status</label>
+            <select id="adminStatusFilter" class="admin-filter-select">
+              <option value="all">All Enquiries</option>
+              <option value="new">New</option>
+              <option value="reviewed">Reviewed</option>
+            </select>
+          </div>
+        </div>
+
+        <p class="form-feedback admin-action-feedback" id="adminActionFeedback" role="status" aria-live="polite"></p>
+
+        <!-- Enquiries Table -->
+        <div class="admin-table-card">
+          <div class="admin-table-scroll">
+            <table class="admin-table" id="enquiriesTable">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Email</th>
+                  <th>Requested Service</th>
+                  <th>Message</th>
+                  <th>Submitted</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="enquiriesTableBody"></tbody>
+            </table>
+          </div>
+          <div class="admin-empty-state is-hidden" id="enquiriesEmpty">
+            <p>No customer enquiries match the current filter.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="admin-modal-backdrop is-hidden" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="admin-modal">
+      <h2 class="admin-modal-title" id="deleteModalTitle">Delete Enquiry</h2>
+      <p class="admin-modal-body" id="deleteModalBody">
+        Are you sure you want to permanently delete this enquiry? This action cannot be undone.
+      </p>
+      <div class="admin-modal-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="cancelDeleteBtn">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete Enquiry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Light Theme Footer -->
+  <footer class="site-footer">
+    <div class="container footer-bottom admin-footer-bottom">
+      <p>&copy; <span id="currentYear">2026</span> SmartBiz AI. All rights reserved.</p>
+      <a href="index.html" class="text-link-btn">Return to Public Website &rarr;</a>
+    </div>
+  </footer>
+
+  <script src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartBiz AI — AI-Powered Digital Services &amp; Web Solutions</title>
+  <meta name="description" content="SmartBiz AI helps modern businesses grow with custom web development, UI/UX design, technical SEO, and intelligent AI customer assistants." />
+  <meta name="keywords" content="SmartBiz AI, digital services agency, web development, AI customer assistant, UI UX design, SEO strategy" />
+  <meta property="og:site_name" content="SmartBiz AI" />
+  <meta property="og:title" content="SmartBiz AI — AI-Powered Digital Services &amp; Web Solutions" />
+  <meta property="og:description" content="Modern web engineering, conversion-focused design, and intelligent AI customer assistants built for growing businesses." />
+  <meta property="og:type" content="website" />
+  <!-- Replace YOUR-DOMAIN-HERE with your live website URL once deployed -->
+  <meta property="og:url" content="https://YOUR-DOMAIN-HERE/" />
+  <meta property="og:image" content="https://YOUR-DOMAIN-HERE/assets/favicon.svg" />
+  <link rel="canonical" href="https://YOUR-DOMAIN-HERE/" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Header / Navigation -->
+  <header class="site-header" id="siteHeader">
+    <div class="container nav-container">
+      <a href="index.html" class="brand" aria-label="SmartBiz AI Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 4.5L18.5 9.4l-4.6 1.9L12 15.8l-1.9-4.5L5.5 9.4l4.6-1.9L12 3z" />
+            <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
+          </svg>
+        </span>
+        <span class="brand-text">SmartBiz <span class="brand-accent">AI</span></span>
+      </a>
+
+      <button
+        class="nav-toggle"
+        id="navToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="primaryNav"
+      >
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+      </button>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="Primary Navigation">
+        <ul class="nav-list">
+          <li><a href="index.html" class="nav-link active" aria-current="page">Home</a></li>
+          <li><a href="about.html" class="nav-link">About</a></li>
+          <li><a href="services.html" class="nav-link">Services</a></li>
+          <li><a href="contact.html" class="nav-link">Contact</a></li>
+        </ul>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="navChatBtn">Ask AI Assistant</button>
+          <a href="#contact-cta" class="btn btn-primary btn-sm">Start a Project</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero-section">
+      <div class="hero-accent-bg" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-content">
+          <div class="eyebrow-badge">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>Digital Engineering &amp; Applied AI Solutions</span>
+          </div>
+          <h1 class="hero-title">
+            Websites and AI systems built for <span class="text-gradient-blue">modern business growth</span>.
+          </h1>
+          <p class="hero-subtitle">
+            SmartBiz AI partners with ambitious companies to design high-converting web platforms, automate customer support with tailored AI assistants, and strengthen organic visibility.
+          </p>
+          <div class="hero-cta-group">
+            <a href="#contact-cta" class="btn btn-primary btn-lg">Request a Consultation</a>
+            <a href="#services" class="btn btn-secondary btn-lg">Explore Services</a>
+          </div>
+          <div class="hero-trust-row">
+            <div class="trust-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>Responsive Web Architecture</span>
+            </div>
+            <div class="trust-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>24/7 AI Customer Assistance</span>
+            </div>
+            <div class="trust-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>SEO-Ready Foundation</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-label="SmartBiz AI Platform Overview">
+          <div class="hero-card">
+            <div class="hero-card-header">
+              <div class="hero-card-title-wrap">
+                <span class="status-badge">Active Assistant</span>
+                <h2 class="hero-card-title">SmartBiz AI Concierge</h2>
+              </div>
+              <span class="card-pill">Live Workflow</span>
+            </div>
+            <div class="hero-card-body">
+              <div class="preview-bubble preview-bubble-user">
+                <span class="bubble-label">Visitor</span>
+                <p>Can SmartBiz AI build a responsive company website with automated customer support?</p>
+              </div>
+              <div class="preview-bubble preview-bubble-ai">
+                <span class="bubble-label">SmartBiz Assistant</span>
+                <p>Yes. We combine custom web development, SEO structure, and a Python-powered AI assistant integrated directly with your enquiry workflow.</p>
+              </div>
+              <div class="capability-pills">
+                <span class="cap-pill">Web Platforms</span>
+                <span class="cap-pill">AI Chatbots</span>
+                <span class="cap-pill">Lead Capture</span>
+                <span class="cap-pill">Technical SEO</span>
+              </div>
+            </div>
+            <div class="hero-card-footer">
+              <span class="footer-note">Try the assistant directly on this page</span>
+              <button type="button" class="text-link-btn" id="heroOpenChatBtn">Open Chat &rarr;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Services Section -->
+    <section class="section section-alt" id="services">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Core Capabilities</span>
+          <h2 class="section-title">Digital services tailored for clarity, speed, and scale</h2>
+          <p class="section-subtitle">
+            Every engagement combines clean engineering, intuitive design, and practical automation to support measurable business outcomes.
+          </p>
+        </div>
+
+        <div class="services-grid">
+          <article class="service-card reveal-on-scroll">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="14" rx="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="18" x2="12" y2="21" />
+              </svg>
+            </div>
+            <h3 class="service-title">Custom Web Development</h3>
+            <p class="service-desc">
+              Fast, maintainable websites and web applications engineered with semantic HTML, modern CSS, JavaScript, and reliable Python backends.
+            </p>
+            <ul class="service-points">
+              <li>Mobile-first responsive layouts</li>
+              <li>Structured enquiry &amp; admin workflows</li>
+              <li>Clean, accessible codebase</li>
+            </ul>
+          </article>
+
+          <article class="service-card reveal-on-scroll">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </div>
+            <h3 class="service-title">AI Customer Assistants</h3>
+            <p class="service-desc">
+              Intelligent conversational assistants trained on your service offerings to answer questions instantly and qualify visitor enquiries.
+            </p>
+            <ul class="service-points">
+              <li>Secure backend AI API integration</li>
+              <li>Instant pre-sales &amp; FAQ guidance</li>
+              <li>Seamless handoff to contact channels</li>
+            </ul>
+          </article>
+
+          <article class="service-card reveal-on-scroll">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+              </svg>
+            </div>
+            <h3 class="service-title">UI/UX &amp; SaaS Design</h3>
+            <p class="service-desc">
+              Clean, trustworthy interfaces built around readable typography, balanced whitespace, and friction-free user journeys across devices.
+            </p>
+            <ul class="service-points">
+              <li>Consistent design systems</li>
+              <li>Conversion-focused page hierarchy</li>
+              <li>Cross-device usability</li>
+            </ul>
+          </article>
+
+          <article class="service-card reveal-on-scroll">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </div>
+            <h3 class="service-title">Technical SEO &amp; Growth</h3>
+            <p class="service-desc">
+              Search-ready page architecture, clean metadata, fast page loads, and clear content structure that help customers find your business.
+            </p>
+            <ul class="service-points">
+              <li>Semantic markup &amp; Open Graph tags</li>
+              <li>Performance-minded assets</li>
+              <li>Clear information architecture</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="section-cta-center">
+          <a href="services.html" class="btn btn-outline">View Full Service Scope</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- About / Approach Section -->
+    <section class="section" id="about">
+      <div class="container about-grid">
+        <div class="about-content">
+          <span class="section-tag">Why SmartBiz AI</span>
+          <h2 class="section-title">A practical partner for digital clarity and automation</h2>
+          <p class="section-lead">
+            Businesses should not have to choose between refined brand presentation and intelligent backend automation. SmartBiz AI brings both together under one roof.
+          </p>
+          <p class="about-body">
+            From your public website to automated customer assistance and lead tracking, we focus on clean execution, transparent architecture, and reliable performance across desktop and mobile.
+          </p>
+          <div class="about-actions">
+            <a href="about.html" class="btn btn-primary">Learn About Our Approach</a>
+          </div>
+        </div>
+
+        <div class="pillars-grid">
+          <div class="pillar-card reveal-on-scroll">
+            <span class="pillar-number">01</span>
+            <h3 class="pillar-title">Business-First Design</h3>
+            <p class="pillar-text">
+              Interfaces structured around your services, clear calls to action, and effortless navigation for prospective clients.
+            </p>
+          </div>
+          <div class="pillar-card reveal-on-scroll">
+            <span class="pillar-number">02</span>
+            <h3 class="pillar-title">Server-Side AI Security</h3>
+            <p class="pillar-text">
+              AI integrations run securely through dedicated Python endpoints so API credentials stay protected on the server.
+            </p>
+          </div>
+          <div class="pillar-card reveal-on-scroll">
+            <span class="pillar-number">03</span>
+            <h3 class="pillar-title">Streamlined Enquiry Flow</h3>
+            <p class="pillar-text">
+              Visitor messages from the contact form and assistant feed directly into an organized management workflow.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact & Quick Enquiry Section -->
+    <section class="section section-alt" id="contact-cta">
+      <div class="container">
+        <div class="cta-panel">
+          <div class="cta-panel-info">
+            <span class="section-tag">Get Started</span>
+            <h2 class="section-title">Ready to elevate your digital presence?</h2>
+            <p class="section-subtitle">
+              Share your goals using the enquiry form, ask our AI assistant for quick answers, or visit the dedicated contact page.
+            </p>
+            <div class="cta-channel-cards">
+              <div class="channel-card">
+                <h3 class="channel-title">AI Customer Assistant</h3>
+                <p class="channel-desc">Get immediate answers about services, workflows, and project scoping.</p>
+                <button type="button" class="text-link-btn" id="ctaOpenChatBtn">Start Assistant Chat &rarr;</button>
+              </div>
+              <div class="channel-card">
+                <h3 class="channel-title">WhatsApp Direct</h3>
+                <p class="channel-desc">Connect directly via WhatsApp once your business channel is configured.</p>
+                <button
+                  type="button"
+                  class="btn btn-whatsapp btn-sm"
+                  id="whatsappCtaBtn"
+                  data-whatsapp-number=""
+                >
+                  Chat on WhatsApp
+                </button>
+                <span class="channel-status" id="whatsappStatus" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="cta-form-card">
+            <h3 class="form-card-title">Send a Project Enquiry</h3>
+            <form id="homeEnquiryForm" novalidate>
+              <div class="form-group">
+                <label for="enquiryName">Full Name</label>
+                <input type="text" id="enquiryName" name="name" placeholder="Your name" required />
+              </div>
+              <div class="form-group">
+                <label for="enquiryEmail">Business Email</label>
+                <input type="email" id="enquiryEmail" name="email" placeholder="name@company.com" required />
+              </div>
+              <div class="form-group">
+                <label for="enquiryService">Service Interest</label>
+                <select id="enquiryService" name="service" required>
+                  <option value="">Select a service</option>
+                  <option value="Custom Web Development">Custom Web Development</option>
+                  <option value="AI Customer Assistant">AI Customer Assistant</option>
+                  <option value="UI/UX &amp; SaaS Design">UI/UX &amp; SaaS Design</option>
+                  <option value="Technical SEO &amp; Growth">Technical SEO &amp; Growth</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="enquiryMessage">Project Summary</label>
+                <textarea id="enquiryMessage" name="message" rows="3" placeholder="Briefly describe what you are looking to build..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">Submit Enquiry</button>
+              <p class="form-feedback" id="homeFormFeedback" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Light Theme Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 4.5L18.5 9.4l-4.6 1.9L12 15.8l-1.9-4.5L5.5 9.4l4.6-1.9L12 3z" />
+            </svg>
+          </span>
+          <span class="brand-text">SmartBiz <span class="brand-accent">AI</span></span>
+        </a>
+        <p class="footer-desc">
+          Modern web engineering, conversion-focused design, and intelligent AI customer assistants for growing businesses.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h3 class="footer-heading">Company</h3>
+        <ul class="footer-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="about.html">About</a></li>
+          <li><a href="services.html">Services</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h3 class="footer-heading">Services</h3>
+        <ul class="footer-links">
+          <li><a href="services.html">Web Development</a></li>
+          <li><a href="services.html">AI Customer Assistants</a></li>
+          <li><a href="services.html">UI/UX &amp; SaaS Design</a></li>
+          <li><a href="services.html">Technical SEO</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h3 class="footer-heading">Connect</h3>
+        <ul class="footer-links">
+          <li><a href="contact.html">Enquiry Form</a></li>
+          <li><button type="button" class="footer-link-btn" id="footerChatBtn">AI Assistant</button></li>
+          <li><a href="admin.html">Admin Portal</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>&copy; <span id="currentYear">2026</span> SmartBiz AI. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Floating AI Customer Assistant Widget -->
+  <div class="chat-widget" id="chatWidget">
+    <div class="chat-panel" id="chatPanel" role="dialog" aria-labelledby="chatWidgetTitle" aria-hidden="true">
+      <div class="chat-panel-header">
+        <div class="chat-header-info">
+          <span class="chat-avatar" aria-hidden="true">AI</span>
+          <div>
+            <h2 class="chat-title" id="chatWidgetTitle">SmartBiz AI Assistant</h2>
+            <p class="chat-subtitle">Ask about our services &amp; solutions</p>
+          </div>
+        </div>
+        <button type="button" class="chat-close-btn" id="chatCloseBtn" aria-label="Close AI Assistant">
+          &times;
+        </button>
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-msg chat-msg-bot">
+          Hello! Welcome to SmartBiz AI. How can I help you with web development, UI/UX design, SEO, or AI assistant integration today?
+        </div>
+      </div>
+
+      <div class="chat-suggestions" aria-label="Suggested questions">
+        <button type="button" class="chip-btn" data-prompt="What services does SmartBiz AI offer?">Our services</button>
+        <button type="button" class="chip-btn" data-prompt="How does your AI Customer Assistant work?">AI assistant</button>
+        <button type="button" class="chip-btn" data-prompt="How can I start a project with SmartBiz AI?">Start a project</button>
+      </div>
+
+      <form class="chat-input-form" id="chatForm">
+        <label for="chatInput" class="sr-only">Type your message</label>
+        <input
+          type="text"
+          id="chatInput"
+          class="chat-input"
+          placeholder="Ask a question..."
+          autocomplete="off"
+          required
+        />
+        <button type="submit" class="btn btn-primary btn-sm">Send</button>
+      </form>
+    </div>
+
+    <button
+      type="button"
+      class="chat-launcher"
+      id="chatLauncher"
+      aria-label="Open SmartBiz AI Assistant"
+      aria-expanded="false"
+      aria-controls="chatPanel"
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <span class="chat-launcher-label">Ask AI</span>
+    </button>
+  </div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

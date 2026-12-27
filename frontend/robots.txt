@@ -1,0 +1,10 @@
+# SmartBiz AI Search Crawler Rules
+# Replace YOUR-DOMAIN-HERE with your live domain once deployed.
+
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /admin-setup.html
+Disallow: /api/
+
+Sitemap: https://YOUR-DOMAIN-HERE/sitemap.xml

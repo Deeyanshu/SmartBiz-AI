@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin Account Setup — SmartBiz AI</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="admin-body">
+  <!-- Header / Navigation -->
+  <header class="site-header" id="siteHeader">
+    <div class="container nav-container">
+      <a href="index.html" class="brand" aria-label="SmartBiz AI Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l1.9 4.5L18.5 9.4l-4.6 1.9L12 15.8l-1.9-4.5L5.5 9.4l4.6-1.9L12 3z" />
+            <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
+          </svg>
+        </span>
+        <span class="brand-text">SmartBiz <span class="brand-accent">AI</span></span>
+      </a>
+
+      <button
+        class="nav-toggle"
+        id="navToggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="primaryNav"
+      >
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+      </button>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="Primary Navigation">
+        <ul class="nav-list">
+          <li><a href="index.html" class="nav-link">Home</a></li>
+          <li><a href="about.html" class="nav-link">About</a></li>
+          <li><a href="services.html" class="nav-link">Services</a></li>
+          <li><a href="contact.html" class="nav-link">Contact</a></li>
+          <li><a href="admin.html" class="nav-link">Admin</a></li>
+        </ul>
+        <div class="nav-actions">
+          <a href="index.html" class="btn btn-secondary btn-sm">Public Site</a>
+          <a href="admin.html" class="btn btn-outline btn-sm">Admin Sign In</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <!-- Loading State -->
+    <section class="admin-loading" id="setupLoadingSection">
+      <div class="container">
+        <p class="admin-loading-text">Checking administrator setup status...</p>
+      </div>
+    </section>
+
+    <!-- First-Time Setup Form -->
+    <section class="admin-login-section is-hidden" id="adminSetupSection">
+      <div class="container admin-login-wrap">
+        <div class="admin-login-card">
+          <span class="section-tag">Initial Configuration</span>
+          <h1 class="admin-login-title">Create Admin Account</h1>
+          <p class="admin-login-subtitle">
+            Set up your SmartBiz AI administrator account. This one-time setup locks automatically once completed.
+          </p>
+
+          <form id="adminSetupForm" novalidate>
+            <div class="form-group">
+              <label for="setupUsername">Admin Username</label>
+              <input
+                type="text"
+                id="setupUsername"
+                name="username"
+                autocomplete="username"
+                placeholder="Choose an admin username"
+                minlength="3"
+                maxlength="64"
+                required
+              />
+              <span class="admin-field-hint">3–64 characters: letters, numbers, dots, underscores, or hyphens.</span>
+            </div>
+
+            <div class="form-group">
+              <label for="setupPassword">Password</label>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="setupPassword"
+                  name="password"
+                  autocomplete="new-password"
+                  placeholder="Create a strong password"
+                  minlength="8"
+                  maxlength="128"
+                  required
+                />
+                <button
+                  type="button"
+                  class="password-toggle-btn"
+                  data-password-toggle="setupPassword"
+                  data-label-subject="password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg class="icon-eye-off is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                </button>
+              </div>
+              <span class="admin-field-hint">Minimum 8 characters. Stored securely as a salted hash.</span>
+            </div>
+
+            <div class="form-group">
+              <label for="setupConfirmPassword">Confirm Password</label>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="setupConfirmPassword"
+                  name="confirm_password"
+                  autocomplete="new-password"
+                  placeholder="Re-enter your password"
+                  minlength="8"
+                  maxlength="128"
+                  required
+                />
+                <button
+                  type="button"
+                  class="password-toggle-btn"
+                  data-password-toggle="setupConfirmPassword"
+                  data-label-subject="confirm password"
+                  aria-label="Show confirm password"
+                  aria-pressed="false"
+                >
+                  <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg class="icon-eye-off is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full btn-lg" id="adminSetupBtn">
+              Create Admin Account
+            </button>
+            <p class="form-feedback" id="adminSetupFeedback" role="alert" aria-live="polite"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Locked State (Admin Already Configured) -->
+    <section class="admin-login-section is-hidden" id="adminSetupLockedSection">
+      <div class="container admin-login-wrap">
+        <div class="admin-login-card">
+          <span class="section-tag">Setup Complete</span>
+          <h1 class="admin-login-title">Admin Already Configured</h1>
+          <p class="admin-login-subtitle">
+            An administrator account is already active for SmartBiz AI. First-time setup is permanently disabled for security.
+          </p>
+          <a href="/admin.html" class="btn btn-primary btn-full btn-lg">Go to Admin Sign In</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Light Theme Footer -->
+  <footer class="site-footer">
+    <div class="container footer-bottom admin-footer-bottom">
+      <p>&copy; <span id="currentYear">2026</span> SmartBiz AI. All rights reserved.</p>
+      <a href="index.html" class="text-link-btn">Return to Public Website &rarr;</a>
+    </div>
+  </footer>
+
+  <script src="js/admin-setup.js"></script>
+</body>
+</html>
