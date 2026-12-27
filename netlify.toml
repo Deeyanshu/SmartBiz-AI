@@ -1,0 +1,8 @@
+[build]
+  publish = "frontend"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://smartbiz-ai-backend-jkdu.onrender.com/api/:splat"
+  status = 200
+  force = true

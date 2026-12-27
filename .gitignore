@@ -55,3 +55,6 @@ htmlcov/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Private Documentation
+PROJECT_PLANNING.md
