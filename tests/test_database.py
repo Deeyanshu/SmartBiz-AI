@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from backend import auth, database
 from backend.app import app
+from backend.firebase_auth import FirebaseVerificationError
 
 
 class _PgToSqliteCursor:
@@ -21,7 +22,7 @@ class _PgToSqliteCursor:
         adapted = sql
         adapted = adapted.replace("SERIAL PRIMARY KEY", "INTEGER PRIMARY KEY AUTOINCREMENT")
         adapted = adapted.replace("ILIKE", "LIKE")
-        adapted = re.sub(r"LOCK TABLE\s+\w+\s+IN\s+EXCLUSIVE\s+MODE", "SELECT 1", adapted)
+        adapted = re.sub(r"LOCK TABLE\s+[\w,\s]+\s+IN\s+EXCLUSIVE\s+MODE", "SELECT 1", adapted)
         adapted = adapted.replace("%s", "?")
 
         self._rows: list[dict] = []
@@ -31,6 +32,26 @@ class _PgToSqliteCursor:
             adapted = adapted.replace("INSERT INTO", "INSERT OR IGNORE INTO").replace(
                 "ON CONFLICT (key) DO NOTHING", ""
             )
+        elif "ON CONFLICT (key) DO UPDATE" in adapted:
+            adapted = adapted.replace("INSERT INTO", "INSERT OR REPLACE INTO")
+            adapted = re.sub(r"ON CONFLICT\s*\(key\)\s*DO UPDATE.+", "", adapted, flags=re.DOTALL)
+
+        add_col_match = re.match(
+            r"^\s*ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+(\w+)\s+(.+)$",
+            adapted.strip(),
+            flags=re.IGNORECASE,
+        )
+        if add_col_match:
+            table_name, col_name, col_def = add_col_match.groups()
+            cols = {
+                row[1]
+                for row in sqlite_conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+            }
+            if col_name in cols:
+                self._rows = []
+                self.rowcount = 0
+                return
+            adapted = f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_def}"
 
         returning_match = re.search(r"\bRETURNING\s+(.+)$", adapted, flags=re.IGNORECASE | re.DOTALL)
         if returning_match and adapted.lstrip().upper().startswith("INSERT"):
@@ -107,8 +128,7 @@ class SmartBizDatabaseTests(unittest.TestCase):
         database.load_dotenv = lambda *a, **kw: False
         auth.load_dotenv = lambda *a, **kw: False
         os.environ.pop("DATABASE_URL", None)
-        os.environ.pop("ADMIN_USERNAME", None)
-        os.environ.pop("ADMIN_PASSWORD_HASH", None)
+        os.environ["ADMIN_EMAIL"] = "owner@smartbiz-ai.example"
         os.environ["SECRET_KEY"] = "replace-with-a-secure-random-secret"
 
     def tearDown(self):
@@ -119,117 +139,227 @@ class SmartBizDatabaseTests(unittest.TestCase):
         database._INITIALIZED_TARGETS.clear()
 
     def _run_full_app_flow(self):
-        with TestClient(app) as client:
-            # First-time setup status
-            self.assertEqual(client.get("/api/admin/setup-status").json(), {"setup_required": True})
+        token_claims = {
+            "tok-google-admin": {
+                "uid": "firebase-uid-admin-1",
+                "email": "owner@smartbiz-ai.example",
+                "email_verified": True,
+                "provider": "google.com",
+                "has_google_identity": True,
+            },
+            "tok-password-unlinked": {
+                "uid": "firebase-uid-unlinked",
+                "email": "owner@smartbiz-ai.example",
+                "email_verified": True,
+                "provider": "password",
+                "has_google_identity": False,
+            },
+            "tok-password-admin": {
+                "uid": "firebase-uid-admin-1",
+                "email": "owner@smartbiz-ai.example",
+                "email_verified": True,
+                "provider": "password",
+                "has_google_identity": True,
+            },
+            "tok-wrong-email": {
+                "uid": "firebase-uid-other",
+                "email": "attacker@example.com",
+                "email_verified": True,
+                "provider": "google.com",
+                "has_google_identity": True,
+            },
+            "tok-hijack-uid": {
+                "uid": "firebase-uid-hijack",
+                "email": "owner@smartbiz-ai.example",
+                "email_verified": True,
+                "provider": "google.com",
+                "has_google_identity": True,
+            },
+        }
 
-            # Admin setup
-            pw = "SecureAdmin!2026"
-            r_setup = client.post(
-                "/api/admin/setup",
-                json={"username": "admin_one", "password": pw, "confirm_password": pw},
-            )
-            self.assertEqual(r_setup.status_code, 201)
-            self.assertEqual(client.get("/api/admin/setup-status").json(), {"setup_required": False})
+        def fake_verify_token(id_token: str) -> dict:
+            if id_token not in token_claims:
+                raise FirebaseVerificationError("Invalid or expired Firebase authentication token.")
+            return dict(token_claims[id_token])
 
-            # Duplicate setup blocked
-            r_dup = client.post(
-                "/api/admin/setup",
-                json={"username": "admin_two", "password": pw, "confirm_password": pw},
-            )
-            self.assertEqual(r_dup.status_code, 409)
+        with patch("backend.auth.verify_firebase_id_token", side_effect=fake_verify_token):
+            with patch("backend.auth.is_firebase_session_valid", return_value=True):
+                with TestClient(app) as client:
+                    # First-time setup status
+                    self.assertEqual(
+                        client.get("/api/admin/setup-status").json(),
+                        {"setup_required": True, "enrolled": False},
+                    )
 
-            # Unauthenticated admin API rejected
-            self.assertEqual(client.get("/api/admin/enquiries").status_code, 401)
+                # Unauthorized email rejected on enrollment and login
+                self.assertEqual(
+                    client.post(
+                        "/api/admin/verify-enrollment-google",
+                        json={"id_token": "tok-wrong-email"},
+                    ).status_code,
+                    403,
+                )
+                self.assertEqual(
+                    client.post(
+                        "/api/admin/login",
+                        json={"id_token": "tok-wrong-email"},
+                    ).status_code,
+                    403,
+                )
 
-            # Wrong password rejected
-            self.assertEqual(
-                client.post(
+                # Password login without Google ownership blocked before enrollment binds UID
+                self.assertEqual(
+                    client.post(
+                        "/api/admin/login",
+                        json={"id_token": "tok-password-unlinked"},
+                    ).status_code,
+                    403,
+                )
+
+                # Invalid token rejected with 401
+                self.assertEqual(
+                    client.post(
+                        "/api/admin/login",
+                        json={"id_token": "tok-invalid-123456"},
+                    ).status_code,
+                    401,
+                )
+
+                # Authorized Google verification + enrollment
+                r_verify = client.post(
+                    "/api/admin/verify-enrollment-google",
+                    json={"id_token": "tok-google-admin"},
+                )
+                self.assertEqual(r_verify.status_code, 200)
+                self.assertTrue(r_verify.json()["authorized"])
+
+                r_enroll = client.post(
+                    "/api/admin/enroll",
+                    json={"id_token": "tok-password-admin"},
+                )
+                self.assertEqual(r_enroll.status_code, 201)
+                self.assertEqual(
+                    client.get("/api/admin/setup-status").json(),
+                    {"setup_required": False, "enrolled": True},
+                )
+
+                # Duplicate enrollment blocked
+                self.assertEqual(
+                    client.post(
+                        "/api/admin/enroll",
+                        json={"id_token": "tok-google-admin"},
+                    ).status_code,
+                    409,
+                )
+                self.assertEqual(
+                    client.post(
+                        "/api/admin/verify-enrollment-google",
+                        json={"id_token": "tok-google-admin"},
+                    ).status_code,
+                    409,
+                )
+
+                # Logout enrolled session to test fresh sign-in checks
+                enroll_csrf = r_enroll.json()["csrf_token"]
+                self.assertEqual(
+                    client.post(
+                        "/api/admin/logout",
+                        headers={"X-CSRF-Token": enroll_csrf},
+                    ).status_code,
+                    200,
+                )
+
+                # Unauthenticated admin API rejected
+                self.assertEqual(client.get("/api/admin/enquiries").status_code, 401)
+
+                # Different Firebase UID with same email rejected even after login
+                self.assertEqual(
+                    client.post(
+                        "/api/admin/login",
+                        json={"id_token": "tok-hijack-uid"},
+                    ).status_code,
+                    403,
+                )
+
+                # Valid login with enrolled Firebase account (Remember Me = True)
+                r_login = client.post(
                     "/api/admin/login",
-                    json={"username": "admin_one", "password": "WrongPassword99"},
-                ).status_code,
-                401,
-            )
+                    json={"id_token": "tok-password-admin", "remember_me": True},
+                )
+                self.assertEqual(r_login.status_code, 200)
+                csrf = r_login.json()["csrf_token"]
 
-            # Valid login
-            r_login = client.post(
-                "/api/admin/login",
-                json={"username": "admin_one", "password": pw},
-            )
-            self.assertEqual(r_login.status_code, 200)
-            csrf = r_login.json()["csrf_token"]
+                # Create customer enquiries
+                r_e1 = client.post(
+                    "/api/enquiries",
+                    json={
+                        "name": "Jordan Lee",
+                        "email": "Jordan@Example.com",
+                        "service": "AI Customer Support",
+                        "message": "Interested in integrating Gemini support on our site.",
+                    },
+                )
+                r_e2 = client.post(
+                    "/api/enquiries",
+                    json={
+                        "name": "Taylor Chen",
+                        "email": "taylor@example.com",
+                        "service": "Custom Web Development",
+                        "message": "Need a responsive corporate website redesign.",
+                    },
+                )
+                self.assertEqual(r_e1.status_code, 201)
+                self.assertEqual(r_e2.status_code, 201)
+                id1 = r_e1.json()["id"]
 
-            # Create customer enquiries
-            r_e1 = client.post(
-                "/api/enquiries",
-                json={
-                    "name": "Jordan Lee",
-                    "email": "Jordan@Example.com",
-                    "service": "AI Customer Support",
-                    "message": "Interested in integrating Gemini support on our site.",
-                },
-            )
-            r_e2 = client.post(
-                "/api/enquiries",
-                json={
-                    "name": "Taylor Chen",
-                    "email": "taylor@example.com",
-                    "service": "Custom Web Development",
-                    "message": "Need a responsive corporate website redesign.",
-                },
-            )
-            self.assertEqual(r_e1.status_code, 201)
-            self.assertEqual(r_e2.status_code, 201)
-            id1 = r_e1.json()["id"]
+                # List & counts
+                r_list = client.get("/api/admin/enquiries")
+                self.assertEqual(r_list.status_code, 200)
+                self.assertEqual(r_list.json()["counts"], {"total": 2, "new": 2, "reviewed": 0})
 
-            # List & counts
-            r_list = client.get("/api/admin/enquiries")
-            self.assertEqual(r_list.status_code, 200)
-            self.assertEqual(r_list.json()["counts"], {"total": 2, "new": 2, "reviewed": 0})
+                # Case-insensitive search
+                r_search = client.get("/api/admin/enquiries", params={"search": "jordan"})
+                self.assertEqual(r_search.status_code, 200)
+                self.assertEqual(len(r_search.json()["enquiries"]), 1)
 
-            # Case-insensitive search
-            r_search = client.get("/api/admin/enquiries", params={"search": "jordan"})
-            self.assertEqual(r_search.status_code, 200)
-            self.assertEqual(len(r_search.json()["enquiries"]), 1)
+                # CSRF check
+                self.assertEqual(
+                    client.patch(f"/api/admin/enquiries/{id1}", json={"status": "reviewed"}).status_code,
+                    403,
+                )
 
-            # CSRF check
-            self.assertEqual(
-                client.patch(f"/api/admin/enquiries/{id1}", json={"status": "reviewed"}).status_code,
-                403,
-            )
+                # Status update
+                r_patch = client.patch(
+                    f"/api/admin/enquiries/{id1}",
+                    json={"status": "reviewed"},
+                    headers={"X-CSRF-Token": csrf},
+                )
+                self.assertEqual(r_patch.status_code, 200)
+                self.assertEqual(r_patch.json()["enquiry"]["status"], "reviewed")
 
-            # Status update
-            r_patch = client.patch(
-                f"/api/admin/enquiries/{id1}",
-                json={"status": "reviewed"},
-                headers={"X-CSRF-Token": csrf},
-            )
-            self.assertEqual(r_patch.status_code, 200)
-            self.assertEqual(r_patch.json()["enquiry"]["status"], "reviewed")
+                # Filter by reviewed
+                r_rev = client.get("/api/admin/enquiries", params={"status": "reviewed"})
+                self.assertEqual(r_rev.status_code, 200)
+                self.assertEqual(r_rev.json()["counts"], {"total": 2, "new": 1, "reviewed": 1})
+                self.assertEqual(len(r_rev.json()["enquiries"]), 1)
 
-            # Filter by reviewed
-            r_rev = client.get("/api/admin/enquiries", params={"status": "reviewed"})
-            self.assertEqual(r_rev.status_code, 200)
-            self.assertEqual(r_rev.json()["counts"], {"total": 2, "new": 1, "reviewed": 1})
-            self.assertEqual(len(r_rev.json()["enquiries"]), 1)
+                # Delete enquiry
+                r_del = client.delete(
+                    f"/api/admin/enquiries/{id1}",
+                    headers={"X-CSRF-Token": csrf},
+                )
+                self.assertEqual(r_del.status_code, 200)
+                self.assertEqual(
+                    client.get("/api/admin/enquiries").json()["counts"],
+                    {"total": 1, "new": 1, "reviewed": 0},
+                )
 
-            # Delete enquiry
-            r_del = client.delete(
-                f"/api/admin/enquiries/{id1}",
-                headers={"X-CSRF-Token": csrf},
-            )
-            self.assertEqual(r_del.status_code, 200)
-            self.assertEqual(
-                client.get("/api/admin/enquiries").json()["counts"],
-                {"total": 1, "new": 1, "reviewed": 0},
-            )
-
-            # Logout & revocation
-            self.assertEqual(
-                client.post("/api/admin/logout", headers={"X-CSRF-Token": csrf}).status_code,
-                200,
-            )
-            self.assertEqual(client.get("/api/admin/enquiries").status_code, 401)
+                # Logout & revocation
+                self.assertEqual(
+                    client.post("/api/admin/logout", headers={"X-CSRF-Token": csrf}).status_code,
+                    200,
+                )
+                self.assertEqual(client.get("/api/admin/enquiries").status_code, 401)
 
     def test_sqlite_fallback_full_flow(self):
         """When DATABASE_URL is unset, SmartBiz AI uses SQLite fallback seamlessly."""

@@ -1,5 +1,13 @@
+import {
+  firebaseSignOut,
+  isGooglePopupInFlight,
+  linkEmailPassword,
+  mapFirebaseError,
+  signInWithGoogle
+} from "./firebase-client.js";
+
 /* ==========================================================================
-   SmartBiz AI — First-Time Admin Setup
+   SmartBiz AI — Google-Verified Administrator Enrollment
    ========================================================================== */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -68,14 +76,19 @@ function initAdminSetup() {
   const setupSection = document.getElementById("adminSetupSection");
   const lockedSection = document.getElementById("adminSetupLockedSection");
 
+  const googleStep = document.getElementById("googleVerifyStep");
+  const verifyGoogleBtn = document.getElementById("verifyGoogleBtn");
   const form = document.getElementById("adminSetupForm");
   const submitBtn = document.getElementById("adminSetupBtn");
   const feedback = document.getElementById("adminSetupFeedback");
-  const usernameInput = document.getElementById("setupUsername");
+  const verifiedEmailLabel = document.getElementById("verifiedEmailLabel");
+  const emailInput = document.getElementById("setupEmail");
   const passwordInput = document.getElementById("setupPassword");
   const confirmInput = document.getElementById("setupConfirmPassword");
 
-  if (!setupSection || !lockedSection || !form) return;
+  if (!setupSection || !lockedSection || !form || !googleStep) return;
+
+  let verifiedEmail = "";
 
   const setView = (view) => {
     if (loadingSection) loadingSection.classList.toggle("is-hidden", view !== "loading");
@@ -83,7 +96,7 @@ function initAdminSetup() {
     lockedSection.classList.toggle("is-hidden", view !== "locked");
   };
 
-  const showFeedback = (text, kind) => {
+  const showFeedback = (text, kind = "error") => {
     if (!feedback) return;
     feedback.className = "form-feedback";
     if (!text) {
@@ -98,42 +111,86 @@ function initAdminSetup() {
     setView("loading");
     try {
       const response = await fetch("/api/admin/setup-status", {
-        credentials: "same-origin"
+        credentials: "same-origin",
+        cache: "no-store"
       });
       if (!response.ok) {
-        throw new Error(`Unable to verify setup status (HTTP ${response.status}).`);
+        throw new Error(`Unable to verify enrollment status (HTTP ${response.status}).`);
       }
       const data = await response.json();
       setView(data.setup_required ? "setup" : "locked");
     } catch (error) {
       setView("setup");
       showFeedback(
-        error.message || "Unable to verify setup status with the backend.",
+        error.message || "Unable to verify enrollment status with the backend.",
         "error"
       );
     }
   };
 
+  if (verifyGoogleBtn) {
+    verifyGoogleBtn.addEventListener("click", async () => {
+      if (isGooglePopupInFlight()) return;
+      showFeedback("");
+      verifyGoogleBtn.disabled = true;
+
+      try {
+        const { user, idToken } = await signInWithGoogle();
+        const response = await fetch("/api/admin/verify-enrollment-google", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id_token: idToken })
+        });
+
+        const data = await response.json().catch(() => null);
+        if (response.status === 409) {
+          await firebaseSignOut();
+          setView("locked");
+          return;
+        }
+        if (!response.ok) {
+          await firebaseSignOut();
+          throw new Error((data && data.detail) || `Google verification failed (HTTP ${response.status}).`);
+        }
+
+        verifiedEmail = (user && user.email) || "";
+        if (verifiedEmailLabel) verifiedEmailLabel.textContent = verifiedEmail;
+        if (emailInput) emailInput.value = verifiedEmail;
+
+        googleStep.classList.add("is-hidden");
+        form.classList.remove("is-hidden");
+        if (passwordInput) passwordInput.focus();
+      } catch (error) {
+        showFeedback(
+          error instanceof TypeError
+            ? "Connection error: unable to reach the SmartBiz AI backend."
+            : mapFirebaseError(error, "Google ownership verification failed."),
+          "error"
+        );
+      } finally {
+        verifyGoogleBtn.disabled = false;
+      }
+    });
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!usernameInput || !passwordInput || !confirmInput) return;
+    if (!emailInput || !passwordInput || !confirmInput) return;
 
-    showFeedback("", "error");
+    showFeedback("");
 
-    const username = usernameInput.value.trim();
+    const email = (emailInput.value || verifiedEmail).trim();
     const password = passwordInput.value;
     const confirmPassword = confirmInput.value;
 
-    if (!/^[A-Za-z0-9._-]{3,64}$/.test(username)) {
-      showFeedback(
-        "Username must be 3–64 characters and use only letters, numbers, dots, underscores, or hyphens.",
-        "error"
-      );
+    if (!email) {
+      showFeedback("Please verify your authorized Google account first.", "error");
       return;
     }
 
-    if (password.length < 8 || password.length > 128) {
-      showFeedback("Password must be between 8 and 128 characters.", "error");
+    if (password.length < 10 || password.length > 128) {
+      showFeedback("Password must be between 10 and 128 characters.", "error");
       return;
     }
 
@@ -145,15 +202,12 @@ function initAdminSetup() {
     if (submitBtn) submitBtn.disabled = true;
 
     try {
-      const response = await fetch("/api/admin/setup", {
+      const { idToken } = await linkEmailPassword(email, password);
+      const response = await fetch("/api/admin/enroll", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username,
-          password,
-          confirm_password: confirmPassword
-        })
+        body: JSON.stringify({ id_token: idToken, remember_me: false })
       });
 
       const data = await response.json().catch(() => null);
@@ -161,37 +215,36 @@ function initAdminSetup() {
       confirmInput.value = "";
 
       if (response.status === 409) {
+        await firebaseSignOut();
         setView("locked");
         return;
       }
 
       if (!response.ok) {
-        let errorDetail = `Unable to create admin account (HTTP ${response.status}).`;
-        if (data && typeof data.detail === "string" && data.detail.trim()) {
-          errorDetail = data.detail;
-        } else if (data && Array.isArray(data.detail) && data.detail.length > 0) {
-          const first = data.detail[0];
-          if (first && typeof first.msg === "string") {
-            errorDetail = first.msg.replace(/^Value error,\s*/i, "");
-          }
-        }
-        throw new Error(errorDetail);
+        await firebaseSignOut();
+        throw new Error((data && data.detail) || `Unable to complete enrollment (HTTP ${response.status}).`);
       }
 
       showFeedback(
-        (data && data.message) || "Administrator account created. Redirecting to sign in...",
+        (data && data.message) || "Administrator account enrolled. Redirecting to dashboard...",
         "success"
       );
       window.setTimeout(() => {
         window.location.href = "/admin.html";
-      }, 1200);
+      }, 1000);
     } catch (error) {
+      passwordInput.value = "";
+      confirmInput.value = "";
       showFeedback(
         error instanceof TypeError
           ? "Connection error: unable to reach the SmartBiz AI backend."
-          : error.message || "Unable to complete admin setup.",
+          : mapFirebaseError(error, "Unable to complete administrator enrollment."),
         "error"
       );
+      if (error && error.code === "auth/requires-recent-login") {
+        form.classList.add("is-hidden");
+        googleStep.classList.remove("is-hidden");
+      }
       if (submitBtn) submitBtn.disabled = false;
     }
   });

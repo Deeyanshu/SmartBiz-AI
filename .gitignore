@@ -4,6 +4,8 @@
 !.env.example
 *.pem
 *.key
+*firebase*service-account*.json
+*firebase-adminsdk*.json
 
 # Python
 __pycache__/

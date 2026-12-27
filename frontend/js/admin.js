@@ -1,3 +1,11 @@
+import {
+  firebaseSignOut,
+  isGooglePopupInFlight,
+  mapFirebaseError,
+  signInWithEmail,
+  signInWithGoogle
+} from "./firebase-client.js";
+
 /* ==========================================================================
    SmartBiz AI — Admin Dashboard Interactions
    ========================================================================== */
@@ -73,10 +81,12 @@ function initAdminPortal() {
 
   const loginForm = document.getElementById("adminLoginForm");
   const loginBtn = document.getElementById("adminLoginBtn");
+  const googleLoginBtn = document.getElementById("googleLoginBtn");
   const loginFeedback = document.getElementById("adminLoginFeedback");
   const setupPrompt = document.getElementById("adminSetupPrompt");
-  const usernameInput = document.getElementById("adminUsername");
+  const emailInput = document.getElementById("adminEmail");
   const passwordInput = document.getElementById("adminPassword");
+  const rememberMeInput = document.getElementById("adminRememberMe");
 
   const adminUserNameEl = document.getElementById("adminUserName");
   const statTotalEl = document.getElementById("statTotal");
@@ -100,6 +110,24 @@ function initAdminPortal() {
   let csrfToken = "";
   let pendingDeleteId = null;
   let searchDebounceTimer = null;
+  let authRequestInFlight = false;
+
+  const setLoginFeedback = (text, kind = "error") => {
+    if (!loginFeedback) return;
+    loginFeedback.className = "form-feedback";
+    if (!text) {
+      loginFeedback.textContent = "";
+      return;
+    }
+    loginFeedback.classList.add(kind === "success" ? "is-success" : "is-error");
+    loginFeedback.textContent = text;
+  };
+
+  const setAuthBusy = (busy) => {
+    authRequestInFlight = busy;
+    if (loginBtn) loginBtn.disabled = busy;
+    if (googleLoginBtn) googleLoginBtn.disabled = busy;
+  };
 
   const setView = (view) => {
     if (loadingSection) loadingSection.classList.toggle("is-hidden", view !== "loading");
@@ -343,11 +371,9 @@ function initAdminPortal() {
         }
       });
     } finally {
+      await firebaseSignOut();
       handleUnauthorized();
-      if (loginFeedback) {
-        loginFeedback.className = "form-feedback";
-        loginFeedback.textContent = "";
-      }
+      setLoginFeedback("");
     }
   };
 
@@ -374,8 +400,8 @@ function initAdminPortal() {
       }
       const data = await response.json();
       csrfToken = data.csrf_token || "";
-      if (adminUserNameEl && data.username) {
-        adminUserNameEl.textContent = data.username;
+      if (adminUserNameEl) {
+        adminUserNameEl.textContent = data.email || data.username || "Administrator";
       }
       if (setupPrompt) setupPrompt.classList.add("is-hidden");
       setView("dashboard");
@@ -385,56 +411,88 @@ function initAdminPortal() {
     }
   };
 
+  const exchangeFirebaseTokenForSession = async (idToken, rememberMe) => {
+    const response = await fetch("/api/admin/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id_token: idToken,
+        remember_me: Boolean(rememberMe)
+      })
+    });
+
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      await firebaseSignOut();
+      await checkSetupStatus();
+      throw new Error((data && data.detail) || `Sign in failed (HTTP ${response.status}).`);
+    }
+
+    csrfToken = (data && data.csrf_token) || "";
+    if (adminUserNameEl && data) {
+      adminUserNameEl.textContent = data.email || data.username || "Administrator";
+    }
+    if (setupPrompt) setupPrompt.classList.add("is-hidden");
+    setView("dashboard");
+    showActionFeedback("");
+    await fetchEnquiries();
+  };
+
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!loginFeedback || !usernameInput || !passwordInput) return;
+    if (!emailInput || !passwordInput || authRequestInFlight) return;
 
-    loginFeedback.className = "form-feedback";
-    loginFeedback.textContent = "";
+    setLoginFeedback("");
 
-    const username = usernameInput.value.trim();
+    const email = emailInput.value.trim();
     const password = passwordInput.value;
+    const rememberMe = Boolean(rememberMeInput && rememberMeInput.checked);
 
-    if (!username || !password) {
-      loginFeedback.classList.add("is-error");
-      loginFeedback.textContent = "Please enter both username and password.";
+    if (!email || !password) {
+      setLoginFeedback("Please enter both email address and password.");
       return;
     }
 
-    if (loginBtn) loginBtn.disabled = true;
+    setAuthBusy(true);
 
     try {
-      const response = await fetch("/api/admin/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password })
-      });
-
-      const data = await response.json().catch(() => null);
+      const { idToken } = await signInWithEmail(email, password);
       passwordInput.value = "";
-
-      if (!response.ok) {
-        throw new Error((data && data.detail) || `Sign in failed (HTTP ${response.status}).`);
-      }
-
-      csrfToken = (data && data.csrf_token) || "";
-      if (adminUserNameEl && data && data.username) {
-        adminUserNameEl.textContent = data.username;
-      }
-      setView("dashboard");
-      showActionFeedback("");
-      await fetchEnquiries();
+      await exchangeFirebaseTokenForSession(idToken, rememberMe);
     } catch (error) {
-      loginFeedback.classList.add("is-error");
-      loginFeedback.textContent =
+      passwordInput.value = "";
+      setLoginFeedback(
         error instanceof TypeError
           ? "Connection error: unable to reach the SmartBiz AI backend."
-          : error.message || "Unable to sign in.";
+          : mapFirebaseError(error, "Unable to sign in.")
+      );
     } finally {
-      if (loginBtn) loginBtn.disabled = false;
+      setAuthBusy(false);
     }
   });
+
+  if (googleLoginBtn) {
+    googleLoginBtn.addEventListener("click", async () => {
+      if (authRequestInFlight || isGooglePopupInFlight()) return;
+      setLoginFeedback("");
+      const rememberMe = Boolean(rememberMeInput && rememberMeInput.checked);
+      setAuthBusy(true);
+
+      try {
+        const { idToken } = await signInWithGoogle();
+        await exchangeFirebaseTokenForSession(idToken, rememberMe);
+      } catch (error) {
+        setLoginFeedback(
+          error instanceof TypeError
+            ? "Connection error: unable to reach the SmartBiz AI backend."
+            : mapFirebaseError(error, "Unable to sign in with Google.")
+        );
+      } finally {
+        setAuthBusy(false);
+      }
+    });
+  }
 
   if (logoutBtn) logoutBtn.addEventListener("click", performLogout);
   if (navLogoutBtn) navLogoutBtn.addEventListener("click", performLogout);

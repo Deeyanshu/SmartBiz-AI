@@ -1,4 +1,4 @@
-"""SmartBiz AI — Admin authentication, password hashing, and CSRF-protected sessions."""
+"""SmartBiz AI — Firebase-backed admin authorization, UID binding, and CSRF sessions."""
 
 import base64
 import hashlib
@@ -16,10 +16,17 @@ from dotenv import load_dotenv
 
 from backend.database import (
     AdminAlreadyExistsError,
-    create_first_admin,
-    get_admin_user,
+    bind_firebase_admin,
+    get_bound_firebase_admin,
     get_or_create_secret_key,
-    has_admin_user,
+    get_session_version,
+    has_bound_firebase_admin,
+)
+from backend.firebase_auth import (
+    FirebaseConfigError,
+    FirebaseVerificationError,
+    is_firebase_session_valid,
+    verify_firebase_id_token,
 )
 
 logger = logging.getLogger(__name__)
@@ -30,19 +37,29 @@ ENV_PATH = ROOT_DIR / ".env"
 SESSION_COOKIE_NAME = "smartbiz_admin_session"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 SESSION_TTL_SECONDS = 8 * 60 * 60
-PBKDF2_ITERATIONS = 600_000
+REMEMBER_ME_TTL_SECONDS = 7 * 24 * 60 * 60
 PLACEHOLDER_SECRET = "replace-with-a-secure-random-secret"
-USERNAME_REGEX = re.compile(r"^[A-Za-z0-9._-]{3,64}$")
+EMAIL_REGEX = re.compile(
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$"
+)
 
 _REVOKED_JTIS: set[str] = set()
 
 
 class AdminAuthConfigError(RuntimeError):
-    """Raised when no admin account has been configured yet."""
+    """Raised when ADMIN_EMAIL or Firebase Admin SDK configuration is missing."""
+
+
+class UnauthorizedAdminError(PermissionError):
+    """Raised when a Firebase-authenticated user is not the authorized administrator."""
+
+
+class EnrollmentRequiredError(PermissionError):
+    """Raised when password login is attempted before Google enrollment binds the UID."""
 
 
 def _get_signing_key() -> bytes:
-    """Return the HMAC key for signing session cookies, auto-generating one in SQLite if needed."""
+    """Return the HMAC key for signing session cookies, auto-generating one if needed."""
     load_dotenv(dotenv_path=ENV_PATH)
 
     configured = (os.getenv("SECRET_KEY") or "").strip()
@@ -53,121 +70,125 @@ def _get_signing_key() -> bytes:
     return persisted.encode("utf-8")
 
 
-def hash_password(password: str) -> str:
-    """Hash a plaintext password using PBKDF2-HMAC-SHA256 with a random 16-byte salt."""
-    if not password or len(password) < 8:
-        raise ValueError("Password must be at least 8 characters long.")
-    if len(password) > 128:
-        raise ValueError("Password must be 128 characters or fewer.")
-    salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt,
-        PBKDF2_ITERATIONS,
-    )
-    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt.hex()}${digest.hex()}"
-
-
-def verify_password(password: str, stored_hash: str) -> bool:
-    """Verify a plaintext password against a stored PBKDF2-SHA256 or scrypt hash."""
-    if not password or not stored_hash:
-        return False
-
-    parts = stored_hash.strip().split("$")
-    try:
-        if parts[0] == "pbkdf2_sha256" and len(parts) == 4:
-            iterations = int(parts[1])
-            salt = bytes.fromhex(parts[2])
-            expected = bytes.fromhex(parts[3])
-            if iterations < 100_000 or len(salt) < 16 or len(expected) < 32:
-                return False
-            candidate = hashlib.pbkdf2_hmac(
-                "sha256", password.encode("utf-8"), salt, iterations
-            )
-            return hmac.compare_digest(candidate, expected)
-
-        if parts[0] == "scrypt" and len(parts) == 6:
-            n_val, r_val, p_val = int(parts[1]), int(parts[2]), int(parts[3])
-            salt = base64.b64decode(parts[4].encode("ascii"))
-            expected = base64.b64decode(parts[5].encode("ascii"))
-            if len(salt) < 16 or len(expected) < 32:
-                return False
-            candidate = hashlib.scrypt(
-                password.encode("utf-8"),
-                salt=salt,
-                n=n_val,
-                r=r_val,
-                p=p_val,
-                dklen=len(expected),
-            )
-            return hmac.compare_digest(candidate, expected)
-    except (ValueError, TypeError):
-        return False
-
-    return False
-
-
-def is_admin_configured() -> bool:
-    """Return True if an admin account is configured via .env or SQLite."""
+def get_authorized_admin_email() -> str:
+    """Return the sole authorized administrator email configured in ADMIN_EMAIL."""
     load_dotenv(dotenv_path=ENV_PATH)
-    env_user = (os.getenv("ADMIN_USERNAME") or "").strip()
-    env_hash = (os.getenv("ADMIN_PASSWORD_HASH") or "").strip()
-    if env_user and env_hash:
-        return True
-    return has_admin_user()
+    admin_email = (os.getenv("ADMIN_EMAIL") or "").strip().lower()
+    if (
+        not admin_email
+        or "\r" in admin_email
+        or "\n" in admin_email
+        or ".." in admin_email
+        or not EMAIL_REGEX.match(admin_email)
+    ):
+        raise AdminAuthConfigError(
+            "Administrator authorization is not configured. Set ADMIN_EMAIL on the server."
+        )
+    return admin_email
 
 
-def setup_first_admin(username: str, password: str) -> None:
-    """Create the initial administrator account if none is configured yet."""
-    if is_admin_configured():
-        raise AdminAlreadyExistsError("An administrator account is already configured.")
-
-    clean_user = (username or "").strip()
-    if not USERNAME_REGEX.match(clean_user):
-        raise ValueError(
-            "Username must be 3 to 64 characters and contain only letters, numbers, dots, underscores, or hyphens."
+def _assert_authorized_email(claims: dict[str, Any]) -> None:
+    """Ensure the verified Firebase email strictly matches ADMIN_EMAIL."""
+    authorized_email = get_authorized_admin_email()
+    token_email = str(claims.get("email") or "").strip().lower()
+    if not hmac.compare_digest(
+        token_email.encode("utf-8"), authorized_email.encode("utf-8")
+    ):
+        raise UnauthorizedAdminError(
+            "This account is not authorized to access the SmartBiz AI admin portal."
         )
 
-    password_hash = hash_password(password)
-    create_first_admin(clean_user, password_hash)
+
+def verify_google_enrollment_token(id_token: str) -> dict[str, str]:
+    """Verify Google ownership of ADMIN_EMAIL before linking an email/password credential."""
+    if has_bound_firebase_admin():
+        raise AdminAlreadyExistsError("An administrator account is already enrolled.")
+
+    claims = verify_firebase_id_token(id_token)
+    _assert_authorized_email(claims)
+
+    if claims.get("provider") != "google.com" and not claims.get("has_google_identity"):
+        raise UnauthorizedAdminError(
+            "Administrator enrollment requires signing in with Google first."
+        )
+
+    return {"uid": str(claims["uid"]), "email": str(claims["email"])}
+
+
+def _extract_session_auth_time(claims: dict[str, Any]) -> int:
+    """Resolve the original authentication timestamp (preferring Firebase auth_time)."""
+    now = int(time.time())
+    raw_auth_time = int(claims.get("auth_time") or 0)
+    raw_iat = int(claims.get("iat") or 0)
+    candidates = [ts for ts in (raw_auth_time, raw_iat) if ts > 0]
+    if not candidates:
+        return now
+    return min(now, min(candidates))
+
+
+def enroll_firebase_admin(id_token: str) -> dict[str, str]:
+    """Bind the Google-verified Firebase UID to the administrator database record once."""
+    if has_bound_firebase_admin():
+        raise AdminAlreadyExistsError("An administrator account is already enrolled.")
+
+    claims = verify_firebase_id_token(id_token)
+    _assert_authorized_email(claims)
+
+    if not claims.get("has_google_identity") and claims.get("provider") != "google.com":
+        raise UnauthorizedAdminError(
+            "Administrator enrollment requires verifying ownership with Google first."
+        )
+
+    uid = str(claims["uid"])
+    email = str(claims["email"])
+    auth_time = _extract_session_auth_time(claims)
+    if not is_firebase_session_valid(uid, auth_time, expected_email=email):
+        raise FirebaseVerificationError(
+            "Authentication session has been revoked. Please sign in again."
+        )
+
     _get_signing_key()
+    admin_record = bind_firebase_admin(uid, email)
+    admin_record["auth_time"] = str(auth_time)
+    return admin_record
 
 
-def _load_admin_credentials() -> tuple[str, str]:
-    """Load configured admin username and password hash from .env or SQLite."""
-    load_dotenv(dotenv_path=ENV_PATH)
-    env_user = (os.getenv("ADMIN_USERNAME") or "").strip()
-    env_hash = (os.getenv("ADMIN_PASSWORD_HASH") or "").strip()
-    if env_user and env_hash:
-        return env_user, env_hash
+def authenticate_firebase_admin(id_token: str) -> dict[str, Any]:
+    """Verify a Firebase ID token against ADMIN_EMAIL and the bound Firebase UID."""
+    claims = verify_firebase_id_token(id_token)
+    _assert_authorized_email(claims)
 
-    db_admin = get_admin_user()
-    if db_admin:
-        return db_admin["username"], db_admin["password_hash"]
+    uid = str(claims["uid"])
+    email = str(claims["email"])
+    auth_time = _extract_session_auth_time(claims)
+    if not is_firebase_session_valid(uid, auth_time, expected_email=email):
+        raise FirebaseVerificationError(
+            "Authentication session has been revoked. Please sign in again."
+        )
 
-    raise AdminAuthConfigError(
-        "No administrator account is configured yet. Complete first-time setup at /admin-setup.html."
-    )
+    bound = get_bound_firebase_admin()
 
+    if bound is None:
+        if claims.get("provider") != "google.com" and not claims.get("has_google_identity"):
+            raise EnrollmentRequiredError(
+                "Please verify your authorized Google account on /admin-setup.html before signing in with a password."
+            )
+        _get_signing_key()
+        bound = bind_firebase_admin(uid, email)
+    else:
+        if not hmac.compare_digest(
+            uid.encode("utf-8"), bound["firebase_uid"].encode("utf-8")
+        ):
+            raise UnauthorizedAdminError(
+                "This Firebase account does not match the enrolled administrator."
+            )
 
-def authenticate_admin(username: str, password: str) -> str | None:
-    """Validate admin credentials in constant time; return canonical username or None."""
-    expected_user, expected_hash = _load_admin_credentials()
-    clean_user = (username or "").strip()
-    raw_password = password or ""
-
-    if not clean_user or not raw_password or not expected_user or not expected_hash:
-        return None
-
-    user_ok = hmac.compare_digest(
-        clean_user.encode("utf-8"), expected_user.encode("utf-8")
-    )
-    pass_ok = verify_password(raw_password, expected_hash)
-
-    if user_ok and pass_ok:
-        return expected_user
-    return None
+    return {
+        "uid": uid,
+        "email": email,
+        "username": bound.get("username") or email,
+        "auth_time": auth_time,
+    }
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -179,14 +200,28 @@ def _b64url_decode(encoded: str) -> bytes:
     return base64.urlsafe_b64decode((encoded + padding).encode("ascii"))
 
 
-def create_session_token(username: str) -> tuple[str, str]:
-    """Create a signed session token and matching CSRF token."""
+def create_session_token(
+    username: str,
+    firebase_uid: str,
+    email: str,
+    remember_me: bool = False,
+    auth_time: int | None = None,
+) -> tuple[str, str, int]:
+    """Create a signed session token bound to the enrolled UID, auth_time, and version."""
+    ttl = REMEMBER_ME_TTL_SECONDS if remember_me else SESSION_TTL_SECONDS
     csrf_token = secrets.token_urlsafe(24)
+    now = int(time.time())
+    session_auth_time = int(auth_time) if auth_time and int(auth_time) > 0 else now
     payload: dict[str, Any] = {
         "sub": username,
+        "uid": firebase_uid,
+        "email": email,
         "jti": secrets.token_urlsafe(16),
         "csrf": csrf_token,
-        "exp": int(time.time()) + SESSION_TTL_SECONDS,
+        "ver": get_session_version(),
+        "auth_time": session_auth_time,
+        "iat": now,
+        "exp": now + ttl,
     }
     encoded_payload = _b64url_encode(
         json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
@@ -195,11 +230,11 @@ def create_session_token(username: str) -> tuple[str, str]:
         _get_signing_key(), encoded_payload.encode("ascii"), hashlib.sha256
     ).digest()
     token = f"{encoded_payload}.{_b64url_encode(signature)}"
-    return token, csrf_token
+    return token, csrf_token, ttl
 
 
 def verify_session_token(token: str | None) -> dict[str, Any] | None:
-    """Verify session signature, expiration, and revocation status."""
+    """Verify session signature, expiration, version, revocation, and bound UID."""
     if not token or "." not in token:
         return None
 
@@ -225,19 +260,41 @@ def verify_session_token(token: str | None) -> dict[str, Any] | None:
         return None
 
     exp = payload.get("exp")
+    auth_time = payload.get("auth_time")
     jti = payload.get("jti")
     sub = payload.get("sub")
+    uid = payload.get("uid")
     csrf = payload.get("csrf")
+    ver = payload.get("ver")
 
     if (
         not isinstance(exp, int)
         or exp < int(time.time())
+        or not isinstance(auth_time, int)
+        or auth_time <= 0
         or not isinstance(jti, str)
         or jti in _REVOKED_JTIS
         or not isinstance(sub, str)
         or not sub
+        or not isinstance(uid, str)
+        or not uid
         or not isinstance(csrf, str)
         or not csrf
+        or not isinstance(ver, int)
+        or ver != get_session_version()
+    ):
+        return None
+
+    bound = get_bound_firebase_admin()
+    if not bound or not hmac.compare_digest(
+        uid.encode("utf-8"), bound["firebase_uid"].encode("utf-8")
+    ):
+        return None
+
+    if not is_firebase_session_valid(
+        uid,
+        auth_time,
+        expected_email=bound.get("email") or str(payload.get("email") or ""),
     ):
         return None
 
@@ -257,13 +314,3 @@ def verify_csrf(session_payload: dict[str, Any], header_token: str | None) -> bo
     if not isinstance(expected, str) or not header_token:
         return False
     return hmac.compare_digest(expected.encode("utf-8"), header_token.strip().encode("utf-8"))
-
-
-if __name__ == "__main__":
-    import getpass
-
-    pw1 = getpass.getpass("Enter new admin password (min 8 chars): ")
-    pw2 = getpass.getpass("Confirm admin password: ")
-    if pw1 != pw2:
-        raise SystemExit("Passwords do not match.")
-    print(hash_password(pw1))

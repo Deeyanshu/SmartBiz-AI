@@ -85,8 +85,6 @@ def _connect_postgres(database_url: str) -> Iterator[Any]:
     if psycopg is None or dict_row is None:
         raise DatabaseError("PostgreSQL driver (psycopg) is not installed.")
 
-    # Supabase Transaction Pooler (PgBouncer) requires disabling automatic prepared
-    # statements (prepare_threshold=None) and enforcing TLS (sslmode="require").
     conn = psycopg.connect(
         database_url,
         prepare_threshold=None,
@@ -98,13 +96,6 @@ def _connect_postgres(database_url: str) -> Iterator[Any]:
         yield conn
     finally:
         conn.close()
-
-
-def _target_cache_key() -> str:
-    database_url = get_database_url()
-    if database_url is not None:
-        return f"pg:{hash(database_url)}"
-    return f"sqlite:{get_database_path()}"
 
 
 def _ensure_initialized() -> None:
@@ -122,7 +113,7 @@ def _ensure_initialized() -> None:
 
 
 def init_db() -> str:
-    """Create database tables and indexes safely for PostgreSQL or SQLite."""
+    """Create database tables, columns, and indexes safely for PostgreSQL or SQLite."""
     database_url = get_database_url()
 
     if database_url is not None:
@@ -160,8 +151,23 @@ def init_db() -> str:
                             id SERIAL PRIMARY KEY,
                             username TEXT NOT NULL UNIQUE,
                             password_hash TEXT NOT NULL,
+                            firebase_uid TEXT,
+                            email TEXT,
                             created_at TEXT NOT NULL
                         )
+                        """
+                    )
+                    conn.execute(
+                        "ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS firebase_uid TEXT"
+                    )
+                    conn.execute(
+                        "ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS email TEXT"
+                    )
+                    conn.execute(
+                        """
+                        CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_firebase_uid
+                        ON admin_users (firebase_uid)
+                        WHERE firebase_uid IS NOT NULL
                         """
                     )
                     conn.execute(
@@ -215,8 +221,25 @@ def init_db() -> str:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     username TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL,
+                    firebase_uid TEXT,
+                    email TEXT,
                     created_at TEXT NOT NULL
                 )
+                """
+            )
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(admin_users)").fetchall()
+            }
+            if "firebase_uid" not in cols:
+                conn.execute("ALTER TABLE admin_users ADD COLUMN firebase_uid TEXT")
+            if "email" not in cols:
+                conn.execute("ALTER TABLE admin_users ADD COLUMN email TEXT")
+            conn.execute(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_firebase_uid
+                ON admin_users (firebase_uid)
+                WHERE firebase_uid IS NOT NULL
                 """
             )
             conn.execute(
@@ -482,34 +505,8 @@ def delete_enquiry(enquiry_id: int) -> bool:
         raise DatabaseError("Unable to delete enquiry.") from exc
 
 
-def has_admin_user() -> bool:
-    """Return True if at least one admin user exists in the database."""
-    _ensure_initialized()
-    database_url = get_database_url()
-
-    if database_url is not None:
-        try:
-            with _connect_postgres(database_url) as conn:
-                row = conn.execute("SELECT COUNT(*) AS cnt FROM admin_users").fetchone()
-                return bool(row and int(row["cnt"]) > 0)
-        except DatabaseError:
-            raise
-        except Exception as exc:
-            logger.error("Failed to check admin account status in PostgreSQL (%s)", type(exc).__name__)
-            raise DatabaseError("Unable to verify admin setup status.") from exc
-
-    db_path = get_database_path()
-    try:
-        with _connect_sqlite(db_path) as conn:
-            row = conn.execute("SELECT COUNT(*) AS cnt FROM admin_users").fetchone()
-            return bool(row and int(row["cnt"]) > 0)
-    except sqlite3.Error as exc:
-        logger.error("Failed to check admin account status in SQLite (%s)", type(exc).__name__)
-        raise DatabaseError("Unable to verify admin setup status.") from exc
-
-
-def get_admin_user() -> dict[str, str] | None:
-    """Return the first configured admin record for backend verification."""
+def has_bound_firebase_admin() -> bool:
+    """Return True if an administrator record already has a bound Firebase UID."""
     _ensure_initialized()
     database_url = get_database_url()
 
@@ -517,39 +514,85 @@ def get_admin_user() -> dict[str, str] | None:
         try:
             with _connect_postgres(database_url) as conn:
                 row = conn.execute(
-                    "SELECT username, password_hash FROM admin_users ORDER BY id ASC LIMIT 1"
+                    "SELECT COUNT(*) AS cnt FROM admin_users WHERE firebase_uid IS NOT NULL AND firebase_uid <> ''"
                 ).fetchone()
-                if not row:
-                    return None
-                return {
-                    "username": str(row["username"]),
-                    "password_hash": str(row["password_hash"]),
-                }
+                return bool(row and int(row["cnt"]) > 0)
         except DatabaseError:
             raise
         except Exception as exc:
-            logger.error("Failed to load admin record from PostgreSQL (%s)", type(exc).__name__)
-            raise DatabaseError("Unable to load admin credentials.") from exc
+            logger.error("Failed to check bound Firebase admin in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to verify administrator enrollment status.") from exc
 
     db_path = get_database_path()
     try:
         with _connect_sqlite(db_path) as conn:
             row = conn.execute(
-                "SELECT username, password_hash FROM admin_users ORDER BY id ASC LIMIT 1"
+                "SELECT COUNT(*) AS cnt FROM admin_users WHERE firebase_uid IS NOT NULL AND firebase_uid <> ''"
+            ).fetchone()
+            return bool(row and int(row["cnt"]) > 0)
+    except sqlite3.Error as exc:
+        logger.error("Failed to check bound Firebase admin in SQLite (%s)", type(exc).__name__)
+        raise DatabaseError("Unable to verify administrator enrollment status.") from exc
+
+
+def get_bound_firebase_admin() -> dict[str, str] | None:
+    """Return the bound Firebase administrator record, or None if not enrolled yet."""
+    _ensure_initialized()
+    database_url = get_database_url()
+
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                row = conn.execute(
+                    """
+                    SELECT id, username, firebase_uid, email
+                    FROM admin_users
+                    WHERE firebase_uid IS NOT NULL AND firebase_uid <> ''
+                    ORDER BY id ASC
+                    LIMIT 1
+                    """
+                ).fetchone()
+                if not row:
+                    return None
+                return {
+                    "id": str(row["id"]),
+                    "username": str(row["username"]),
+                    "firebase_uid": str(row["firebase_uid"]),
+                    "email": str(row["email"] or ""),
+                }
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to load bound Firebase admin in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to load administrator record.") from exc
+
+    db_path = get_database_path()
+    try:
+        with _connect_sqlite(db_path) as conn:
+            row = conn.execute(
+                """
+                SELECT id, username, firebase_uid, email
+                FROM admin_users
+                WHERE firebase_uid IS NOT NULL AND firebase_uid <> ''
+                ORDER BY id ASC
+                LIMIT 1
+                """
             ).fetchone()
             if not row:
                 return None
             return {
+                "id": str(row["id"]),
                 "username": str(row["username"]),
-                "password_hash": str(row["password_hash"]),
+                "firebase_uid": str(row["firebase_uid"]),
+                "email": str(row["email"] or ""),
             }
     except sqlite3.Error as exc:
-        logger.error("Failed to load admin record from SQLite (%s)", type(exc).__name__)
-        raise DatabaseError("Unable to load admin credentials.") from exc
+        logger.error("Failed to load bound Firebase admin in SQLite (%s)", type(exc).__name__)
+        raise DatabaseError("Unable to load administrator record.") from exc
 
 
-def create_first_admin(username: str, password_hash: str) -> None:
-    """Atomically insert the sole admin user if no admin exists yet."""
+def bind_firebase_admin(firebase_uid: str, email: str) -> dict[str, str]:
+    """Atomically bind a verified Firebase UID to the existing (or new) sole admin row."""
     _ensure_initialized()
     created_at = datetime.now(timezone.utc).isoformat()
     database_url = get_database_url()
@@ -559,43 +602,71 @@ def create_first_admin(username: str, password_hash: str) -> None:
             with _connect_postgres(database_url) as conn:
                 with conn.transaction():
                     conn.execute("LOCK TABLE admin_users IN EXCLUSIVE MODE")
-                    row = conn.execute("SELECT COUNT(*) AS cnt FROM admin_users").fetchone()
-                    if row and int(row["cnt"]) > 0:
+                    bound_row = conn.execute(
+                        "SELECT id FROM admin_users WHERE firebase_uid IS NOT NULL AND firebase_uid <> '' LIMIT 1"
+                    ).fetchone()
+                    if bound_row:
                         raise AdminAlreadyExistsError(
-                            "An administrator account is already configured."
+                            "An administrator account is already enrolled."
                         )
-                    conn.execute(
-                        """
-                        INSERT INTO admin_users (username, password_hash, created_at)
-                        VALUES (%s, %s, %s)
-                        """,
-                        (username, password_hash, created_at),
-                    )
-                return
+
+                    existing_row = conn.execute(
+                        "SELECT id, username FROM admin_users ORDER BY id ASC LIMIT 1"
+                    ).fetchone()
+                    if existing_row:
+                        conn.execute(
+                            "UPDATE admin_users SET firebase_uid = %s, email = %s WHERE id = %s",
+                            (firebase_uid, email, int(existing_row["id"])),
+                        )
+                        username = str(existing_row["username"])
+                    else:
+                        conn.execute(
+                            """
+                            INSERT INTO admin_users (username, password_hash, firebase_uid, email, created_at)
+                            VALUES (%s, 'firebase-auth-managed', %s, %s, %s)
+                            """,
+                            (email, firebase_uid, email, created_at),
+                        )
+                        username = email
+                    return {"username": username, "firebase_uid": firebase_uid, "email": email}
         except (AdminAlreadyExistsError, DatabaseError):
             raise
         except Exception as exc:
-            logger.error("Failed to create admin account in PostgreSQL (%s)", type(exc).__name__)
-            raise DatabaseError("Unable to complete admin setup.") from exc
+            logger.error("Failed to bind Firebase admin in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to complete administrator enrollment.") from exc
 
     db_path = get_database_path()
     conn = _open_sqlite_connection(db_path)
     try:
         conn.isolation_level = None
         conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute("SELECT COUNT(*) AS cnt FROM admin_users").fetchone()
-        if row and int(row["cnt"]) > 0:
+        bound_row = conn.execute(
+            "SELECT id FROM admin_users WHERE firebase_uid IS NOT NULL AND firebase_uid <> '' LIMIT 1"
+        ).fetchone()
+        if bound_row:
             conn.execute("ROLLBACK")
-            raise AdminAlreadyExistsError("An administrator account is already configured.")
+            raise AdminAlreadyExistsError("An administrator account is already enrolled.")
 
-        conn.execute(
-            """
-            INSERT INTO admin_users (username, password_hash, created_at)
-            VALUES (?, ?, ?)
-            """,
-            (username, password_hash, created_at),
-        )
+        existing_row = conn.execute(
+            "SELECT id, username FROM admin_users ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+        if existing_row:
+            conn.execute(
+                "UPDATE admin_users SET firebase_uid = ?, email = ? WHERE id = ?",
+                (firebase_uid, email, int(existing_row["id"])),
+            )
+            username = str(existing_row["username"])
+        else:
+            conn.execute(
+                """
+                INSERT INTO admin_users (username, password_hash, firebase_uid, email, created_at)
+                VALUES (?, 'firebase-auth-managed', ?, ?, ?)
+                """,
+                (email, firebase_uid, email, created_at),
+            )
+            username = email
         conn.execute("COMMIT")
+        return {"username": username, "firebase_uid": firebase_uid, "email": email}
     except AdminAlreadyExistsError:
         raise
     except sqlite3.Error as exc:
@@ -603,8 +674,8 @@ def create_first_admin(username: str, password_hash: str) -> None:
             conn.execute("ROLLBACK")
         except sqlite3.Error:
             pass
-        logger.error("Failed to create admin account in SQLite (%s)", type(exc).__name__)
-        raise DatabaseError("Unable to complete admin setup.") from exc
+        logger.error("Failed to bind Firebase admin in SQLite (%s)", type(exc).__name__)
+        raise DatabaseError("Unable to complete administrator enrollment.") from exc
     finally:
         conn.close()
 
@@ -672,3 +743,33 @@ def get_or_create_secret_key(generator_fn: Callable[[], str]) -> str:
         raise DatabaseError("Unable to configure session signing key.") from exc
     finally:
         conn.close()
+
+
+def get_session_version() -> int:
+    """Return the current admin session version."""
+    _ensure_initialized()
+    database_url = get_database_url()
+
+    if database_url is not None:
+        try:
+            with _connect_postgres(database_url) as conn:
+                row = conn.execute(
+                    "SELECT value FROM app_settings WHERE key = 'session_version'"
+                ).fetchone()
+                return int(row["value"]) if row else 1
+        except DatabaseError:
+            raise
+        except Exception as exc:
+            logger.error("Failed to load session version in PostgreSQL (%s)", type(exc).__name__)
+            raise DatabaseError("Unable to verify session state.") from exc
+
+    db_path = get_database_path()
+    try:
+        with _connect_sqlite(db_path) as conn:
+            row = conn.execute(
+                "SELECT value FROM app_settings WHERE key = 'session_version'"
+            ).fetchone()
+            return int(row["value"]) if row else 1
+    except sqlite3.Error as exc:
+        logger.error("Failed to load session version in SQLite (%s)", type(exc).__name__)
+        raise DatabaseError("Unable to verify session state.") from exc

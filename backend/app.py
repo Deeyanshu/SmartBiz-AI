@@ -15,14 +15,15 @@ from pydantic import BaseModel, Field, field_validator
 from backend.auth import (
     CSRF_HEADER_NAME,
     SESSION_COOKIE_NAME,
-    SESSION_TTL_SECONDS,
     AdminAuthConfigError,
-    authenticate_admin,
+    EnrollmentRequiredError,
+    UnauthorizedAdminError,
+    authenticate_firebase_admin,
     create_session_token,
-    is_admin_configured,
+    enroll_firebase_admin,
     revoke_session_token,
-    setup_first_admin,
     verify_csrf,
+    verify_google_enrollment_token,
     verify_session_token,
 )
 from backend.chatbot import ChatbotConfigError, ChatbotServiceError, generate_reply
@@ -30,10 +31,16 @@ from backend.database import (
     AdminAlreadyExistsError,
     DatabaseError,
     delete_enquiry,
+    has_bound_firebase_admin,
     init_db,
     list_enquiries,
     save_enquiry,
     update_enquiry_status,
+)
+from backend.firebase_auth import (
+    FirebaseConfigError,
+    FirebaseVerificationError,
+    get_public_firebase_config,
 )
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -99,40 +106,53 @@ class EnquiryResponse(BaseModel):
     message: str
 
 
-class AdminLoginRequest(BaseModel):
-    username: str = Field(..., min_length=1, max_length=120)
-    password: str = Field(..., min_length=1, max_length=256)
-
-    @field_validator("username", mode="before")
-    @classmethod
-    def strip_username(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip()
-        return value
-
-
-class AdminSetupRequest(BaseModel):
-    username: str = Field(..., min_length=3, max_length=64)
-    password: str = Field(..., min_length=8, max_length=128)
-    confirm_password: str = Field(..., min_length=8, max_length=128)
-
-    @field_validator("username", mode="before")
-    @classmethod
-    def strip_setup_username(cls, value: object) -> object:
-        if isinstance(value, str):
-            return value.strip()
-        return value
+class FirebaseTokenRequest(BaseModel):
+    id_token: str = Field(..., min_length=10, max_length=8192)
+    remember_me: bool = False
 
 
 class EnquiryStatusUpdateRequest(BaseModel):
     status: Literal["new", "reviewed"]
 
 
+def _is_https_request(request: Request) -> bool:
+    forwarded_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    return (
+        request.url.scheme == "https"
+        or forwarded_proto == "https"
+        or os.getenv("APP_ENV", "").strip().lower() == "production"
+    )
+
+
+def _set_admin_session_cookie(
+    response: Response,
+    request: Request,
+    token: str,
+    ttl: int,
+    remember_me: bool,
+) -> None:
+    cookie_kwargs: dict[str, Any] = {
+        "key": SESSION_COOKIE_NAME,
+        "value": token,
+        "httponly": True,
+        "samesite": "lax",
+        "secure": _is_https_request(request),
+        "path": "/",
+    }
+    if remember_me:
+        cookie_kwargs["max_age"] = ttl
+    response.set_cookie(**cookie_kwargs)
+
+
 def require_admin_session(request: Request, response: Response) -> dict[str, Any]:
     """Dependency requiring a valid signed HttpOnly admin session cookie."""
     response.headers["Cache-Control"] = "no-store"
     token = request.cookies.get(SESSION_COOKIE_NAME)
-    payload = verify_session_token(token)
+    try:
+        payload = verify_session_token(token)
+    except DatabaseError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
     if not payload:
         raise HTTPException(status_code=401, detail="Authentication required.")
     return payload
@@ -193,69 +213,112 @@ def create_enquiry(payload: EnquiryRequest) -> EnquiryResponse:
     )
 
 
+@app.get("/api/auth/firebase-config")
+def firebase_public_config(response: Response) -> dict[str, Any]:
+    """Return non-secret Firebase Web SDK settings for client initialization."""
+    response.headers["Cache-Control"] = "no-store"
+    return get_public_firebase_config()
+
+
 @app.get("/api/admin/setup-status")
 def admin_setup_status(response: Response) -> dict[str, bool]:
-    """Report whether initial admin setup is still required."""
+    """Report whether initial Firebase administrator enrollment is still required."""
     response.headers["Cache-Control"] = "no-store"
     try:
-        return {"setup_required": not is_admin_configured()}
+        enrolled = has_bound_firebase_admin()
+        return {"setup_required": not enrolled, "enrolled": enrolled}
     except DatabaseError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@app.post("/api/admin/setup", status_code=201)
-def admin_setup(payload: AdminSetupRequest, response: Response) -> dict[str, Any]:
-    """Create the sole administrator account when none exists yet."""
+@app.post("/api/admin/verify-enrollment-google")
+def admin_verify_enrollment_google(
+    payload: FirebaseTokenRequest, response: Response
+) -> dict[str, bool]:
+    """Verify Google ownership of ADMIN_EMAIL before linking an email/password credential."""
     response.headers["Cache-Control"] = "no-store"
-    if payload.password != payload.confirm_password:
-        raise HTTPException(status_code=400, detail="Passwords do not match.")
-
     try:
-        setup_first_admin(payload.username, payload.password)
+        verify_google_enrollment_token(payload.id_token)
     except AdminAlreadyExistsError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (AdminAuthConfigError, FirebaseConfigError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except FirebaseVerificationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except UnauthorizedAdminError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except DatabaseError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+    return {"authorized": True}
+
+
+@app.post("/api/admin/enroll", status_code=201)
+def admin_enroll(
+    payload: FirebaseTokenRequest, request: Request, response: Response
+) -> dict[str, Any]:
+    """Bind the Google-verified Firebase UID to the administrator record once."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        admin_record = enroll_firebase_admin(payload.id_token)
+    except AdminAlreadyExistsError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (AdminAuthConfigError, FirebaseConfigError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except FirebaseVerificationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except UnauthorizedAdminError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except DatabaseError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    raw_auth_time = admin_record.get("auth_time")
+    token, csrf_token, ttl = create_session_token(
+        username=admin_record["username"],
+        firebase_uid=admin_record["firebase_uid"],
+        email=admin_record["email"],
+        remember_me=False,
+        auth_time=int(raw_auth_time) if raw_auth_time else None,
+    )
+    _set_admin_session_cookie(response, request, token, ttl, remember_me=False)
     return {
-        "setup_complete": True,
-        "message": "Administrator account created successfully. Redirecting to sign in...",
+        "enrolled": True,
+        "authenticated": True,
+        "username": admin_record["username"],
+        "csrf_token": csrf_token,
+        "message": "Administrator account enrolled successfully. Redirecting to dashboard...",
     }
 
 
 @app.post("/api/admin/login")
 def admin_login(
-    payload: AdminLoginRequest, request: Request, response: Response
+    payload: FirebaseTokenRequest, request: Request, response: Response
 ) -> dict[str, Any]:
-    """Authenticate an administrator and set an HttpOnly signed session cookie."""
+    """Verify a Firebase ID token, enforce ADMIN_EMAIL and bound UID, and issue session cookie."""
     response.headers["Cache-Control"] = "no-store"
     try:
-        username = authenticate_admin(payload.username, payload.password)
-    except AdminAuthConfigError as exc:
+        admin_info = authenticate_firebase_admin(payload.id_token)
+    except (AdminAuthConfigError, FirebaseConfigError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except FirebaseVerificationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except (UnauthorizedAdminError, EnrollmentRequiredError) as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except DatabaseError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    if not username:
-        raise HTTPException(status_code=401, detail="Invalid username or password.")
-
-    token, csrf_token = create_session_token(username)
-    is_secure = (
-        request.url.scheme == "https"
-        or os.getenv("APP_ENV", "").strip().lower() == "production"
+    token, csrf_token, ttl = create_session_token(
+        username=admin_info["username"],
+        firebase_uid=admin_info["uid"],
+        email=admin_info["email"],
+        remember_me=payload.remember_me,
+        auth_time=admin_info.get("auth_time"),
     )
-    response.set_cookie(
-        key=SESSION_COOKIE_NAME,
-        value=token,
-        max_age=SESSION_TTL_SECONDS,
-        httponly=True,
-        samesite="lax",
-        secure=is_secure,
-        path="/",
-    )
+    _set_admin_session_cookie(response, request, token, ttl, remember_me=payload.remember_me)
     return {
         "authenticated": True,
-        "username": username,
+        "username": admin_info["username"],
+        "email": admin_info["email"],
         "csrf_token": csrf_token,
     }
 
@@ -280,6 +343,7 @@ def admin_session_info(
     return {
         "authenticated": True,
         "username": session["sub"],
+        "email": session.get("email", ""),
         "csrf_token": session["csrf"],
     }
 
@@ -367,7 +431,8 @@ def serve_homepage() -> FileResponse:
     return FileResponse(FRONTEND_DIR / "index.html")
 
 
-app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 
 
 if __name__ == "__main__":
