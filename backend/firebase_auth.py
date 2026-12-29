@@ -216,3 +216,19 @@ def is_firebase_session_valid(
         return False
 
     return True
+
+
+def revoke_firebase_refresh_tokens(uid: str) -> None:
+    """Best-effort revocation of a Firebase user's refresh tokens on deactivation/removal."""
+    clean_uid = (uid or "").strip()
+    if not clean_uid:
+        return
+
+    try:
+        app = _get_firebase_app()
+        fb_auth.revoke_refresh_tokens(clean_uid, app=app)
+    except Exception as exc:
+        logger.warning(
+            "Firebase refresh token revocation skipped (%s)",
+            type(exc).__name__,
+        )

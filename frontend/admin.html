@@ -4,84 +4,76 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Admin Dashboard — SmartBiz AI</title>
+  <title>CRM &amp; Admin Dashboard — SmartBiz AI</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="admin-body">
-  <!-- Header / Navigation -->
-  <header class="site-header" id="siteHeader">
+<body class="admin-body auth-portal-body">
+  <!-- Auth Portal Header (visible before login / on loading) -->
+  <header class="site-header" id="adminAuthHeader">
     <div class="container nav-container">
       <a href="index.html" class="brand" aria-label="SmartBiz AI Home">
         <span class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3l1.9 4.5L18.5 9.4l-4.6 1.9L12 15.8l-1.9-4.5L5.5 9.4l4.6-1.9L12 3z" />
-            <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3l2.2 5.1L19.5 10.3l-5.3 2.2L12 17.6l-2.2-5.1-5.3-2.2 5.3-2.2L12 3z" fill="#FFFFFF" />
+            <circle cx="18.8" cy="5.5" r="1.7" fill="#A7F3D0" />
           </svg>
         </span>
         <span class="brand-text">SmartBiz <span class="brand-accent">AI</span></span>
       </a>
 
-      <button
-        class="nav-toggle"
-        id="navToggle"
-        type="button"
-        aria-label="Toggle navigation menu"
-        aria-expanded="false"
-        aria-controls="primaryNav"
-      >
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primaryNav">
         <span class="nav-toggle-bar"></span>
         <span class="nav-toggle-bar"></span>
         <span class="nav-toggle-bar"></span>
       </button>
 
-      <nav class="primary-nav" id="primaryNav" aria-label="Primary Navigation">
+      <nav class="primary-nav" id="primaryNav" aria-label="Admin Portal Navigation">
         <ul class="nav-list">
           <li><a href="index.html" class="nav-link">Home</a></li>
-          <li><a href="about.html" class="nav-link">About</a></li>
           <li><a href="services.html" class="nav-link">Services</a></li>
           <li><a href="contact.html" class="nav-link">Contact</a></li>
-          <li><a href="admin.html" class="nav-link active" aria-current="page">Admin</a></li>
         </ul>
         <div class="nav-actions">
-          <a href="index.html" class="btn btn-secondary btn-sm">Public Site</a>
-          <button type="button" class="btn btn-outline btn-sm is-hidden" id="navLogoutBtn">Sign Out</button>
+          <a href="index.html" class="btn btn-outline btn-sm">Back to Website</a>
         </div>
       </nav>
     </div>
   </header>
 
-  <main class="admin-main">
-    <!-- Loading State -->
-    <section class="admin-loading" id="adminLoadingSection">
-      <div class="container">
-        <p class="admin-loading-text">Verifying session...</p>
-      </div>
-    </section>
+  <!-- Loading View -->
+  <main class="admin-main auth-portal-main" id="adminAuthMain">
+    <div class="container">
+      <section class="admin-loading" id="adminLoadingSection" aria-live="polite">
+        <p class="admin-loading-text">Verifying your SmartBiz AI session...</p>
+      </section>
 
-    <!-- Admin Login View -->
-    <section class="admin-login-section is-hidden" id="adminLoginSection">
-      <div class="container admin-login-wrap">
-        <div class="admin-login-card">
-          <span class="section-tag">Admin Portal</span>
-          <h1 class="admin-login-title">Sign in to SmartBiz AI</h1>
-          <p class="admin-login-subtitle">
-            Authenticate with your authorized administrator email or Google account to manage customer enquiries.
-          </p>
+      <!-- Login Card -->
+      <section class="admin-login-wrap is-hidden" id="adminLoginSection">
+        <div class="admin-login-card auth-portal-card">
+          <span class="auth-portal-eyebrow">SmartBiz AI CRM</span>
+          <h1 class="admin-login-title">Admin Sign In</h1>
+          <p class="admin-login-subtitle">Sign in with your authorized SmartBiz AI email and password or Google account.</p>
 
-          <form id="adminLoginForm" novalidate>
+          <div class="admin-setup-notice is-hidden" id="adminSetupPrompt">
+            <span>Initial administrator enrollment is required.</span>
+            <a href="admin-setup.html" class="text-link-btn">Enroll Administrator Account</a>
+          </div>
+
+          <form id="adminLoginForm" class="contact-form" novalidate>
             <div class="form-group">
-              <label for="adminEmail">Email Address</label>
+              <label for="adminEmail">Authorized Email</label>
               <input
                 type="email"
                 id="adminEmail"
                 name="email"
+                placeholder="name@company.com"
                 autocomplete="email"
-                placeholder="Enter administrator email"
                 required
+                maxlength="254"
               />
             </div>
 
@@ -92,9 +84,10 @@
                   type="password"
                   id="adminPassword"
                   name="password"
+                  placeholder="Enter your password"
                   autocomplete="current-password"
-                  placeholder="Enter password"
                   required
+                  maxlength="128"
                 />
                 <button
                   type="button"
@@ -105,162 +98,1020 @@
                   aria-pressed="false"
                 >
                   <svg class="icon-eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
                     <circle cx="12" cy="12" r="3" />
                   </svg>
                   <svg class="icon-eye-off is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" x2="22" y1="2" y2="22" />
                   </svg>
                 </button>
               </div>
               <div class="admin-remember-row">
                 <label class="admin-checkbox-label" for="adminRememberMe">
                   <input type="checkbox" id="adminRememberMe" name="remember_me" />
-                  <span>Remember Me</span>
+                  <span>Remember me</span>
                 </label>
-                <a href="/forgot-password.html" class="text-link-btn">Forgot Password?</a>
+                <a href="forgot-password.html" class="text-link-btn">Forgot Password?</a>
               </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-full btn-lg" id="adminLoginBtn">
-              Sign In
-            </button>
+            <button type="submit" class="btn btn-primary btn-block" id="adminLoginBtn">Sign In</button>
+
+            <p class="form-feedback" id="adminLoginFeedback" aria-live="polite"></p>
           </form>
 
           <div class="admin-auth-divider" aria-hidden="true">
             <span>or</span>
           </div>
 
-          <button type="button" class="btn btn-google btn-full btn-lg" id="googleLoginBtn">
+          <button type="button" class="btn btn-google btn-block" id="googleLoginBtn">
             <svg class="google-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
-              <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.14H1.03v3.14C3.05 21.18 7.2 24 12 24z" />
-              <path fill="#FBBC05" d="M5.03 14.03A7.2 7.2 0 0 1 4.65 12c0-.71.13-1.39.38-2.03V6.83H1.03A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.03 5.17l4-3.14z" />
-              <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.14 15.3 0 12 0 7.2 0 3.05 2.82 1.03 6.83l4 3.14c.98-2.95 3.73-5.22 6.97-5.22z" />
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.03 21.18 7.19 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.02 14.03a7.17 7.17 0 0 1 0-4.06V6.83H1.01a12.01 12.01 0 0 0 0 10.34l4.01-3.14Z" />
+              <path fill="#EA4335" d="M12 4.83c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.19 0 3.03 2.82 1.01 6.83l4.01 3.14C6 7.02 8.75 4.83 12 4.83Z" />
             </svg>
-            <span>Continue with Google</span>
+            Continue with Google
           </button>
 
-          <p class="form-feedback" id="adminLoginFeedback" role="alert" aria-live="polite"></p>
-
-          <div class="admin-setup-notice is-hidden" id="adminSetupPrompt">
-            <span>Administrator Google verification required before first sign-in.</span>
-            <a href="/admin-setup.html" class="text-link-btn">Complete Enrollment &rarr;</a>
-          </div>
-
           <div class="admin-secondary-links admin-auth-links is-hidden" id="adminCreateAccountRow">
-            <span class="admin-auth-hint">Need to enroll your verified admin account?</span>
-            <a href="/admin-setup.html" class="text-link-btn">Create Account</a>
+            <span class="admin-auth-hint">Need initial enrollment?</span>
+            <a href="admin-setup.html" class="text-link-btn">Create Account</a>
           </div>
         </div>
-      </div>
-    </section>
-
-    <!-- Authenticated Admin Dashboard View -->
-    <section class="admin-dashboard-section is-hidden" id="adminDashboardSection">
-      <div class="container">
-        <div class="admin-topbar">
-          <div>
-            <span class="section-tag">Enquiry Management</span>
-            <h1 class="admin-page-title">Customer Enquiries</h1>
-            <p class="admin-page-subtitle">
-              Signed in as <strong id="adminUserName">Administrator</strong>
-            </p>
-          </div>
-          <div class="admin-topbar-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="adminRefreshBtn">Refresh</button>
-            <button type="button" class="btn btn-outline btn-sm" id="adminLogoutBtn">Sign Out</button>
-          </div>
-        </div>
-
-        <!-- Summary Cards -->
-        <div class="admin-stats-grid">
-          <article class="admin-stat-card">
-            <span class="admin-stat-label">Total Enquiries</span>
-            <strong class="admin-stat-value" id="statTotal">0</strong>
-          </article>
-          <article class="admin-stat-card">
-            <span class="admin-stat-label">New</span>
-            <strong class="admin-stat-value admin-stat-blue" id="statNew">0</strong>
-          </article>
-          <article class="admin-stat-card">
-            <span class="admin-stat-label">Reviewed</span>
-            <strong class="admin-stat-value admin-stat-green" id="statReviewed">0</strong>
-          </article>
-        </div>
-
-        <!-- Filter & Search Controls -->
-        <div class="admin-toolbar">
-          <div class="admin-search-wrap">
-            <label for="adminSearchInput" class="sr-only">Search enquiries</label>
-            <input
-              type="search"
-              id="adminSearchInput"
-              class="admin-search-input"
-              placeholder="Search by customer name, email, service, or message..."
-            />
-          </div>
-          <div class="admin-filter-wrap">
-            <label for="adminStatusFilter" class="admin-filter-label">Status</label>
-            <select id="adminStatusFilter" class="admin-filter-select">
-              <option value="all">All Enquiries</option>
-              <option value="new">New</option>
-              <option value="reviewed">Reviewed</option>
-            </select>
-          </div>
-        </div>
-
-        <p class="form-feedback admin-action-feedback" id="adminActionFeedback" role="status" aria-live="polite"></p>
-
-        <!-- Enquiries Table -->
-        <div class="admin-table-card">
-          <div class="admin-table-scroll">
-            <table class="admin-table" id="enquiriesTable">
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Email</th>
-                  <th>Requested Service</th>
-                  <th>Message</th>
-                  <th>Submitted</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="enquiriesTableBody"></tbody>
-            </table>
-          </div>
-          <div class="admin-empty-state is-hidden" id="enquiriesEmpty">
-            <p>No customer enquiries match the current filter.</p>
-          </div>
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
-  <!-- Delete Confirmation Modal -->
-  <div class="admin-modal-backdrop is-hidden" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+  <footer class="site-footer" id="adminAuthFooter">
+    <div class="container">
+      <div class="footer-bottom admin-footer-bottom">
+        <p>&copy; <span id="currentYear"></span> SmartBiz AI. Internal Administration Portal.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Full-Screen CRM Dashboard Shell (shown after verified authentication) -->
+  <section class="crm-shell is-hidden" id="adminDashboardSection" aria-label="SmartBiz AI CRM Dashboard">
+    <div class="crm-sidebar-backdrop is-hidden" id="crmSidebarBackdrop"></div>
+
+    <!-- Collapsible Left Sidebar -->
+    <aside class="crm-sidebar" id="crmSidebar" aria-label="Dashboard Sidebar Navigation">
+      <div class="crm-sidebar-head">
+        <a href="#overview" class="brand crm-brand" id="crmBrandHome" aria-label="SmartBiz AI CRM Overview">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3l2.2 5.1L19.5 10.3l-5.3 2.2L12 17.6l-2.2-5.1-5.3-2.2 5.3-2.2L12 3z" fill="#FFFFFF" />
+              <circle cx="18.8" cy="5.5" r="1.7" fill="#A7F3D0" />
+            </svg>
+          </span>
+          <span class="brand-text crm-nav-label">SmartBiz <span class="brand-accent">AI</span></span>
+        </a>
+        <button type="button" class="crm-icon-btn crm-sidebar-close-btn" id="crmSidebarCloseBtn" aria-label="Close navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <nav class="crm-sidebar-nav" aria-label="CRM Sections">
+        <span class="crm-nav-section-label crm-nav-label">Workspace</span>
+
+        <button type="button" class="crm-nav-item is-active" data-crm-view="overview" id="navOverviewBtn">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          </svg>
+          <span class="crm-nav-label">Dashboard Overview</span>
+        </button>
+
+        <button type="button" class="crm-nav-item" data-crm-view="customers" id="navCustomersBtn">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span class="crm-nav-label">Customers</span>
+          <span class="crm-nav-badge" id="navCustomersBadge">0</span>
+        </button>
+
+        <button type="button" class="crm-nav-item" data-crm-view="enquiries" id="navEnquiriesBtn">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+            <polyline points="22,6 12,13 2,6" />
+          </svg>
+          <span class="crm-nav-label">Enquiries</span>
+          <span class="crm-nav-badge" id="navEnquiriesBadge">0</span>
+        </button>
+
+        <button type="button" class="crm-nav-item" data-crm-view="callbacks" id="navCallbacksBtn">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+          </svg>
+          <span class="crm-nav-label">Callback Requests</span>
+          <span class="crm-nav-badge" id="navCallbacksBadge">0</span>
+        </button>
+
+        <button type="button" class="crm-nav-item" data-crm-view="followups" id="navFollowupsBtn">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <path d="M9 16l2 2 4-4" />
+          </svg>
+          <span class="crm-nav-label">Follow-Ups</span>
+          <span class="crm-nav-badge" id="navFollowupsBadge">0</span>
+        </button>
+
+        <span class="crm-nav-section-label crm-nav-label">Administration</span>
+
+        <button type="button" class="crm-nav-item is-hidden" data-crm-view="users" id="navUsersBtn">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M9.5 12.5l1.8 1.8 3.7-4" />
+          </svg>
+          <span class="crm-nav-label">User Management</span>
+        </button>
+
+        <button type="button" class="crm-nav-item" data-crm-view="profile" id="navProfileBtn">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M20 21a8 8 0 1 0-16 0" />
+          </svg>
+          <span class="crm-nav-label">My Profile</span>
+        </button>
+      </nav>
+
+      <div class="crm-sidebar-footer">
+        <a href="index.html" class="crm-nav-item crm-nav-link-external">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+          <span class="crm-nav-label">Visit Website</span>
+        </a>
+
+        <button type="button" class="crm-nav-item crm-nav-signout" id="crmLogoutBtn">
+          <svg class="crm-nav-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span class="crm-nav-label">Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Dashboard Column -->
+    <div class="crm-main">
+      <!-- Top Bar -->
+      <header class="crm-topbar">
+        <div class="crm-topbar-left">
+          <button type="button" class="crm-icon-btn crm-mobile-menu-btn" id="crmMobileMenuBtn" aria-label="Open navigation sidebar" aria-expanded="false" aria-controls="crmSidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <button type="button" class="crm-icon-btn crm-collapse-btn" id="crmSidebarCollapseBtn" aria-label="Collapse or expand sidebar" aria-expanded="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+            </svg>
+          </button>
+          <div class="crm-heading-group">
+            <nav class="crm-breadcrumb" aria-label="Breadcrumb">
+              <span>SmartBiz AI CRM</span>
+              <span aria-hidden="true">/</span>
+              <span id="crmBreadcrumbView">Dashboard Overview</span>
+            </nav>
+            <h1 class="crm-view-title" id="crmViewTitle">Dashboard Overview</h1>
+          </div>
+        </div>
+
+        <div class="crm-topbar-right">
+          <button type="button" class="btn btn-outline btn-sm" id="crmRefreshBtn" aria-label="Refresh dashboard">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10" />
+              <polyline points="1 20 1 14 7 14" />
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+            </svg>
+            <span class="crm-refresh-label">Refresh</span>
+          </button>
+
+          <button type="button" class="crm-user-pill" id="crmProfilePillBtn" aria-label="Open My Profile">
+            <span class="crm-avatar-sm" id="crmUserAvatar">SB</span>
+            <span class="crm-user-meta">
+              <span class="crm-user-name" id="crmUserName">Administrator</span>
+              <span class="crm-user-role-line">
+                <span class="role-badge is-owner" id="crmUserRoleBadge">Owner</span>
+              </span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Workspace Body -->
+      <main class="crm-content" id="crmMainContent">
+        <p class="form-feedback crm-global-banner" id="crmGlobalBanner" aria-live="polite"></p>
+
+        <!-- VIEW 1: DASHBOARD OVERVIEW -->
+        <section class="crm-view" id="crmViewOverview" aria-labelledby="crmViewTitle">
+          <div class="crm-section-toolbar">
+            <div>
+              <p class="crm-section-desc">Real-time customer enquiries, follow-up workload, and conversion analytics from your CRM database.</p>
+            </div>
+            <div class="crm-toolbar-actions">
+              <label for="overviewPeriodSelect" class="sr-only">Analytics Time Window</label>
+              <select id="overviewPeriodSelect" class="admin-filter-select crm-compact-select">
+                <option value="7">Last 7 Days</option>
+                <option value="30" selected>Last 30 Days</option>
+                <option value="90">Last 90 Days</option>
+                <option value="365">Last 12 Months</option>
+              </select>
+              <span class="crm-chart-scope-pill" id="overviewDateRangeBadge"></span>
+              <span class="crm-updated-label" id="overviewLastUpdated"></span>
+            </div>
+          </div>
+
+          <div class="crm-skeleton-grid is-hidden" id="overviewSkeleton" aria-hidden="true">
+            <div class="crm-skeleton-card"></div>
+            <div class="crm-skeleton-card"></div>
+            <div class="crm-skeleton-card"></div>
+            <div class="crm-skeleton-card"></div>
+          </div>
+
+          <div class="crm-error-card is-hidden" id="overviewErrorState">
+            <p id="overviewErrorText">Unable to load CRM analytics right now.</p>
+            <button type="button" class="btn btn-primary btn-sm" id="overviewRetryBtn">Retry</button>
+          </div>
+
+          <div id="overviewLiveContent">
+            <!-- 8 Real KPI Cards -->
+            <div class="crm-kpi-grid" id="overviewKpiGrid"></div>
+
+            <!-- Interactive SVG Charts -->
+            <div class="crm-charts-grid">
+              <article class="crm-card crm-chart-wide">
+                <div class="crm-card-header">
+                  <div>
+                    <div class="crm-card-title-row">
+                      <h2 class="crm-card-title">Enquiry Volume &amp; Conversions</h2>
+                      <span class="crm-chart-scope-pill" id="chartTrendScopeBadge">Daily (Last 14 Days)</span>
+                    </div>
+                    <p class="crm-card-subtitle">Track incoming demand alongside converted client projects.</p>
+                  </div>
+                  <div class="crm-segmented" role="group" aria-label="Trend granularity">
+                    <button type="button" class="crm-seg-btn is-active" data-trend-mode="daily" id="trendPeriodDaily">Daily</button>
+                    <button type="button" class="crm-seg-btn" data-trend-mode="weekly" id="trendPeriodWeekly">Weekly</button>
+                    <button type="button" class="crm-seg-btn" data-trend-mode="monthly" id="trendPeriodMonthly">Monthly</button>
+                  </div>
+                </div>
+                <div class="crm-chart-body crm-chart-trend-body" id="chartTrendCanvas"></div>
+              </article>
+
+              <article class="crm-card">
+                <div class="crm-card-header">
+                  <div>
+                    <div class="crm-card-title-row">
+                      <h2 class="crm-card-title">Service Demand</h2>
+                      <span class="crm-chart-scope-pill" id="chartServicesScopeBadge">Last 30 Days</span>
+                    </div>
+                    <p class="crm-card-subtitle">Breakdown across SmartBiz AI service lines.</p>
+                  </div>
+                </div>
+                <div class="crm-chart-body" id="chartServicesCanvas"></div>
+              </article>
+
+              <article class="crm-card">
+                <div class="crm-card-header">
+                  <div>
+                    <div class="crm-card-title-row">
+                      <h2 class="crm-card-title">Enquiry Status Pipeline</h2>
+                      <span class="crm-chart-scope-pill" id="chartStatusScopeBadge">Last 30 Days</span>
+                    </div>
+                    <p class="crm-card-subtitle">Distribution across all six CRM stages.</p>
+                  </div>
+                </div>
+                <div class="crm-chart-body" id="chartStatusCanvas"></div>
+              </article>
+
+              <article class="crm-card">
+                <div class="crm-card-header">
+                  <div>
+                    <div class="crm-card-title-row">
+                      <h2 class="crm-card-title">Enquiry Sources</h2>
+                      <span class="crm-chart-scope-pill" id="chartSourceScopeBadge">Last 30 Days</span>
+                    </div>
+                    <p class="crm-card-subtitle">Where customer conversations originate.</p>
+                  </div>
+                </div>
+                <div class="crm-chart-body" id="chartSourceCanvas"></div>
+              </article>
+
+              <article class="crm-card">
+                <div class="crm-card-header">
+                  <div>
+                    <div class="crm-card-title-row">
+                      <h2 class="crm-card-title">Priority Distribution</h2>
+                      <span class="crm-chart-scope-pill" id="chartPriorityScopeBadge">Last 30 Days</span>
+                    </div>
+                    <p class="crm-card-subtitle">Urgency mix across customer requests.</p>
+                  </div>
+                </div>
+                <div class="crm-chart-body" id="chartPriorityCanvas"></div>
+              </article>
+            </div>
+
+            <!-- Actionable Operational Lists -->
+            <div class="crm-lists-grid">
+              <article class="crm-card">
+                <div class="crm-card-header">
+                  <h2 class="crm-card-title">Recent Enquiries</h2>
+                  <button type="button" class="text-link-btn" data-jump-view="enquiries" id="viewAllRecentBtn">View All</button>
+                </div>
+                <div class="crm-mini-list" id="overviewRecentList"></div>
+              </article>
+
+              <article class="crm-card">
+                <div class="crm-card-header">
+                  <h2 class="crm-card-title">Upcoming Follow-Ups</h2>
+                  <button type="button" class="text-link-btn" data-jump-view="followups" id="viewAllFollowupsBtn">View All</button>
+                </div>
+                <div class="crm-mini-list" id="overviewUpcomingList"></div>
+              </article>
+
+              <article class="crm-card">
+                <div class="crm-card-header">
+                  <h2 class="crm-card-title">Urgent &amp; High Priority</h2>
+                  <button type="button" class="text-link-btn" id="viewAllUrgentBtn">View All</button>
+                </div>
+                <div class="crm-mini-list" id="overviewUrgentList"></div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: CUSTOMERS -->
+        <section class="crm-view is-hidden" id="crmViewCustomers" aria-label="Customers Directory">
+          <div class="crm-section-toolbar">
+            <p class="crm-section-desc">
+              Unique customer directory grouped strictly by matching email address or verified phone digits. Unrelated records are never merged.
+            </p>
+            <span class="crm-count-chip" id="customersSummaryChip">0 customers</span>
+          </div>
+
+          <div class="admin-toolbar crm-filter-bar">
+            <div class="admin-search-wrap">
+              <label for="customerSearchInput" class="sr-only">Search customers</label>
+              <input type="search" id="customerSearchInput" class="admin-search-input" placeholder="Search customer name, email, phone, or company..." />
+            </div>
+            <div class="admin-filter-wrap">
+              <label for="customerChannelFilter" class="admin-filter-label">Channel</label>
+              <select id="customerChannelFilter" class="admin-filter-select">
+                <option value="all">All Channels</option>
+                <option value="email">Email</option>
+                <option value="phone">Phone Call</option>
+                <option value="whatsapp">WhatsApp</option>
+              </select>
+            </div>
+            <div class="admin-filter-wrap">
+              <label for="customerSortSelect" class="admin-filter-label">Sort</label>
+              <select id="customerSortSelect" class="admin-filter-select">
+                <option value="recent">Latest Enquiry</option>
+                <option value="count">Most Enquiries</option>
+                <option value="name">Name (A-Z)</option>
+                <option value="contacted">Last Contacted</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="customerResetBtn">Reset</button>
+          </div>
+
+          <div class="admin-table-card" id="customersTableCard">
+            <div class="admin-table-scroll">
+              <table class="admin-table crm-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Contact Details</th>
+                    <th>Company</th>
+                    <th>Preferred Channel</th>
+                    <th>Enquiries</th>
+                    <th>Last Enquiry</th>
+                    <th>Last Contacted</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="customersTableBody"></tbody>
+              </table>
+            </div>
+            <div class="admin-empty-state is-hidden" id="customersEmptyState">No customers match the current search or channel filter.</div>
+          </div>
+
+          <div class="crm-pagination" id="customersPagination"></div>
+        </section>
+
+        <!-- VIEW 3: ENQUIRIES -->
+        <section class="crm-view is-hidden" id="crmViewEnquiries" aria-label="Enquiries Management">
+          <div class="crm-status-strip" id="enquiryStatusPills" role="group" aria-label="Filter by status"></div>
+
+          <div class="crm-filter-panel">
+            <div class="crm-filter-grid">
+              <div class="crm-filter-field crm-filter-search">
+                <label for="enquirySearchInput">Search</label>
+                <input type="search" id="enquirySearchInput" class="admin-search-input" placeholder="Search name, email, phone, company, service, notes..." />
+              </div>
+              <div class="crm-filter-field">
+                <label for="enquiryServiceFilter">Service</label>
+                <select id="enquiryServiceFilter" class="admin-filter-select">
+                  <option value="all">All Services</option>
+                </select>
+              </div>
+              <div class="crm-filter-field">
+                <label for="enquiryStatusFilter">Status</label>
+                <select id="enquiryStatusFilter" class="admin-filter-select">
+                  <option value="all">All Statuses</option>
+                  <option value="new">New</option>
+                  <option value="reviewed">Reviewed</option>
+                  <option value="contacted">Contacted</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="converted">Converted</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
+              <div class="crm-filter-field">
+                <label for="enquiryPriorityFilter">Priority</label>
+                <select id="enquiryPriorityFilter" class="admin-filter-select">
+                  <option value="all">All Priorities</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="high">High</option>
+                  <option value="normal">Normal</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <div class="crm-filter-field">
+                <label for="enquirySourceFilter">Source</label>
+                <select id="enquirySourceFilter" class="admin-filter-select">
+                  <option value="all">All Sources</option>
+                  <option value="contact_form">Contact Form</option>
+                  <option value="callback_request">Callback Request</option>
+                  <option value="chatbot">AI Chatbot</option>
+                  <option value="manual">Manual</option>
+                </select>
+              </div>
+              <div class="crm-filter-field">
+                <label for="enquiryDateFrom">From Date</label>
+                <input type="date" id="enquiryDateFrom" class="admin-filter-select" />
+              </div>
+              <div class="crm-filter-field">
+                <label for="enquiryDateTo">To Date</label>
+                <input type="date" id="enquiryDateTo" class="admin-filter-select" />
+              </div>
+            </div>
+
+            <div class="crm-filter-actions">
+              <span class="crm-count-chip" id="enquiriesResultCount">0 enquiries</span>
+              <div class="crm-toolbar-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="enquiryResetBtn">Reset Filters</button>
+                <button type="button" class="btn btn-outline btn-sm" id="enquiryRefreshBtn">Refresh</button>
+                <button type="button" class="btn btn-primary btn-sm" id="exportCsvBtn">Export Filtered CSV</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="admin-table-card" id="enquiriesTableCard">
+            <div class="admin-table-scroll">
+              <table class="admin-table crm-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Service &amp; Source</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Follow-Up</th>
+                    <th>Submitted</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="enquiriesTableBody"></tbody>
+              </table>
+            </div>
+            <div class="admin-empty-state is-hidden" id="enquiriesEmptyState">No customer enquiries match the selected filters.</div>
+          </div>
+
+          <div class="crm-pagination" id="enquiriesPagination"></div>
+        </section>
+
+        <!-- VIEW 4: CALLBACK REQUESTS -->
+        <section class="crm-view is-hidden" id="crmViewCallbacks" aria-label="Callback Requests">
+          <div class="crm-section-toolbar">
+            <p class="crm-section-desc">
+              Dedicated queue for customers requesting a scheduled callback. Open any request for full notes and communication history.
+            </p>
+            <span class="crm-count-chip" id="callbacksSummaryChip">0 callbacks</span>
+          </div>
+
+          <div class="admin-toolbar crm-filter-bar">
+            <div class="admin-search-wrap">
+              <label for="callbackSearchInput" class="sr-only">Search callback requests</label>
+              <input type="search" id="callbackSearchInput" class="admin-search-input" placeholder="Search caller name, phone, company, or service..." />
+            </div>
+            <div class="admin-filter-wrap">
+              <label for="callbackStatusFilter" class="admin-filter-label">Status</label>
+              <select id="callbackStatusFilter" class="admin-filter-select">
+                <option value="all">All Statuses</option>
+                <option value="new">New</option>
+                <option value="reviewed">Reviewed</option>
+                <option value="contacted">Contacted</option>
+                <option value="in_progress">In Progress</option>
+                <option value="converted">Converted</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="callbackResetBtn">Reset</button>
+          </div>
+
+          <div class="admin-table-card" id="callbacksTableCard">
+            <div class="admin-table-scroll">
+              <table class="admin-table crm-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Phone</th>
+                    <th>Company</th>
+                    <th>Preferred Time</th>
+                    <th>Method</th>
+                    <th>Service</th>
+                    <th>Priority</th>
+                    <th>Requested</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="callbacksTableBody"></tbody>
+              </table>
+            </div>
+            <div class="admin-empty-state is-hidden" id="callbacksEmptyState">No callback requests found.</div>
+          </div>
+
+          <div class="crm-pagination" id="callbacksPagination"></div>
+        </section>
+
+        <!-- VIEW 5: FOLLOW-UPS -->
+        <section class="crm-view is-hidden" id="crmViewFollowups" aria-label="Follow-Up Schedule">
+          <div class="crm-section-toolbar">
+            <p class="crm-section-desc">
+              Manage scheduled customer follow-ups consistently in UTC date alignment across Overdue, Due Today, Upcoming, and Completed stages.
+            </p>
+          </div>
+
+          <div class="crm-tabs-bar" role="tablist" aria-label="Follow-up buckets">
+            <button type="button" class="crm-tab-btn is-active" role="tab" aria-selected="true" data-followup-tab="overdue" id="followupTabOverdue">
+              <span>Overdue</span>
+              <span class="crm-tab-count is-danger" id="followupCountOverdue">0</span>
+            </button>
+            <button type="button" class="crm-tab-btn" role="tab" aria-selected="false" data-followup-tab="today" id="followupTabToday">
+              <span>Due Today</span>
+              <span class="crm-tab-count is-warning" id="followupCountToday">0</span>
+            </button>
+            <button type="button" class="crm-tab-btn" role="tab" aria-selected="false" data-followup-tab="upcoming" id="followupTabUpcoming">
+              <span>Upcoming</span>
+              <span class="crm-tab-count" id="followupCountUpcoming">0</span>
+            </button>
+            <button type="button" class="crm-tab-btn" role="tab" aria-selected="false" data-followup-tab="completed" id="followupTabCompleted">
+              <span>Completed</span>
+              <span class="crm-tab-count is-success" id="followupCountCompleted">0</span>
+            </button>
+          </div>
+
+          <div class="admin-toolbar crm-filter-bar">
+            <div class="admin-search-wrap">
+              <label for="followupSearchInput" class="sr-only">Search follow-ups</label>
+              <input type="search" id="followupSearchInput" class="admin-search-input" placeholder="Search customer, service, or notes..." />
+            </div>
+          </div>
+
+          <div class="admin-table-card" id="followupsTableCard">
+            <div class="admin-table-scroll">
+              <table class="admin-table crm-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Service</th>
+                    <th>Follow-Up Date</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Last Contacted</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="followupsTableBody"></tbody>
+              </table>
+            </div>
+            <div class="admin-empty-state is-hidden" id="followupsEmptyState">No follow-ups in this category.</div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: USER MANAGEMENT (OWNER ONLY) -->
+        <section class="crm-view is-hidden" id="crmViewUsers" aria-label="User Management">
+          <div class="crm-section-toolbar">
+            <div>
+              <p class="crm-section-desc">
+                Authorize team members by verified Google or Firebase email. Deactivated users lose dashboard access immediately.
+              </p>
+            </div>
+            <div class="crm-toolbar-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="openAddUserModalBtn">+ Authorize Team Member</button>
+            </div>
+          </div>
+
+          <div class="crm-roles-grid">
+            <div class="crm-role-info-card">
+              <span class="role-badge is-owner">Owner</span>
+              <p>Full CRM access, delete enquiries, manage authorized team roles, and control access.</p>
+            </div>
+            <div class="crm-role-info-card">
+              <span class="role-badge is-manager">Manager</span>
+              <p>View analytics, manage customer profiles, log contacts, notes, and follow-ups. Cannot delete records or manage users.</p>
+            </div>
+            <div class="crm-role-info-card">
+              <span class="role-badge is-viewer">Viewer</span>
+              <p>Read-only analytics and enquiry access. Editing, deletion, and user management are disabled.</p>
+            </div>
+          </div>
+
+          <p class="form-feedback" id="usersFeedbackBanner" aria-live="polite"></p>
+
+          <div class="admin-table-card" id="usersTableCard">
+            <div class="admin-table-scroll">
+              <table class="admin-table crm-table">
+                <thead>
+                  <tr>
+                    <th>Team Member</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Account Status</th>
+                    <th>Last Login</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+            <div class="admin-empty-state is-hidden" id="usersEmptyState">No team members found.</div>
+          </div>
+        </section>
+
+        <!-- VIEW 7: MY PROFILE -->
+        <section class="crm-view is-hidden" id="crmViewProfile" aria-label="My Profile">
+          <div class="crm-profile-grid">
+            <article class="crm-card">
+              <div class="crm-profile-head">
+                <div class="crm-avatar-lg" id="profileAvatar">SB</div>
+                <div>
+                  <h2 class="crm-profile-name" id="profileDisplayName">Administrator</h2>
+                  <p class="crm-profile-email" id="profileEmail"></p>
+                  <div class="crm-profile-badges">
+                    <span class="role-badge is-owner" id="profileRoleBadge">Owner</span>
+                  </div>
+                </div>
+              </div>
+
+              <dl class="crm-profile-dl">
+                <div class="crm-dl-row">
+                  <dt>Account Username</dt>
+                  <dd id="profileUsername">-</dd>
+                </div>
+                <div class="crm-dl-row">
+                  <dt>Verified Email</dt>
+                  <dd id="profileEmailDetail">-</dd>
+                </div>
+                <div class="crm-dl-row">
+                  <dt>Last Sign-In</dt>
+                  <dd id="profileLastLogin">-</dd>
+                </div>
+              </dl>
+
+              <div class="crm-profile-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="profileSignOutBtn">Sign Out of Dashboard</button>
+              </div>
+            </article>
+
+            <article class="crm-card">
+              <div class="crm-card-header">
+                <div>
+                  <h2 class="crm-card-title">Assigned Permissions</h2>
+                  <p class="crm-card-subtitle">Capabilities enforced by the backend for your active role.</p>
+                </div>
+              </div>
+              <div class="crm-permissions-list" id="profilePermissionsGrid"></div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </section>
+
+  <!-- Slide-Out Customer Profile Drawer -->
+  <div class="crm-drawer-backdrop is-hidden" id="customerDrawerBackdrop"></div>
+  <aside class="crm-drawer is-hidden" id="customerDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="crm-drawer-header">
+      <div class="crm-drawer-identity">
+        <div class="crm-avatar-md" id="drawerAvatar">CU</div>
+        <div>
+          <div class="crm-drawer-title-row">
+            <h2 class="crm-drawer-title" id="drawerTitle">Customer Profile</h2>
+            <span class="crm-dirty-pill is-hidden" id="drawerDirtyBadge">Unsaved Changes</span>
+          </div>
+          <p class="crm-drawer-subtitle" id="drawerSubtitle"></p>
+          <div class="crm-drawer-badges">
+            <span class="status-pill" id="drawerStatusBadge">New</span>
+            <span class="priority-pill" id="drawerPriorityBadge">Normal</span>
+            <span class="source-pill" id="drawerSourceBadge">Contact Form</span>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="modal-close-btn" id="drawerCloseBtn" aria-label="Close customer drawer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="crm-drawer-body" id="customerDrawerBody">
+      <p class="form-feedback" id="drawerFeedbackBanner" aria-live="polite"></p>
+
+      <!-- Communication Bar (Manager & Owner only) -->
+      <div class="crm-drawer-section" id="drawerCommsSection">
+        <div class="crm-drawer-sec-head">
+          <h3>Quick Communication</h3>
+          <span class="crm-preferred-hint" id="drawerPreferredHint"></span>
+        </div>
+        <div class="crm-comm-grid">
+          <a href="#" class="btn btn-outline btn-sm crm-comm-btn" id="drawerEmailLink" target="_blank" rel="noopener noreferrer">Reply via Email</a>
+          <a href="#" class="btn btn-outline btn-sm crm-comm-btn" id="drawerCallLink">Call Customer</a>
+          <a href="#" class="btn btn-outline btn-sm crm-comm-btn" id="drawerWaLink" target="_blank" rel="noopener noreferrer">Message on WhatsApp</a>
+          <button type="button" class="btn btn-outline btn-sm crm-comm-btn" id="drawerCopyEmailBtn">Copy Email</button>
+          <button type="button" class="btn btn-outline btn-sm crm-comm-btn" id="drawerCopyPhoneBtn">Copy Phone Number</button>
+          <button type="button" class="btn btn-primary btn-sm crm-comm-btn" id="drawerMarkContactedBtn">Mark as Contacted</button>
+          <button type="button" class="btn btn-outline btn-sm crm-comm-btn" id="drawerJumpFollowupBtn">Schedule Follow-Up</button>
+        </div>
+      </div>
+
+      <div class="crm-readonly-notice is-hidden" id="drawerReadOnlyNotice">
+        Read-only Viewer mode: customer edits, communication logging, and deletions are disabled.
+      </div>
+
+      <!-- Original Submitted Message & Metadata -->
+      <div class="crm-drawer-section">
+        <div class="crm-drawer-sec-head">
+          <h3>Enquiry Submission</h3>
+          <span class="crm-drawer-meta-date" id="drawerCreatedAtLabel"></span>
+        </div>
+        <div class="crm-message-box" id="drawerMessageText"></div>
+        <div class="crm-meta-pair-row">
+          <span><strong>Last Contacted:</strong> <span id="drawerLastContactedLabel">Not contacted yet</span></span>
+          <span><strong>Last Updated:</strong> <span id="drawerUpdatedAtLabel">-</span></span>
+        </div>
+      </div>
+
+      <!-- Customer & CRM Details Form -->
+      <form id="drawerEditForm" class="crm-drawer-section" novalidate>
+        <div class="crm-drawer-sec-head">
+          <h3>Customer Profile &amp; Workflow</h3>
+        </div>
+        <div class="crm-drawer-form-grid">
+          <div class="form-group">
+            <label for="drawerNameInput">Full Name</label>
+            <input type="text" id="drawerNameInput" name="name" maxlength="100" required />
+          </div>
+          <div class="form-group">
+            <label for="drawerCompanyInput">Company</label>
+            <input type="text" id="drawerCompanyInput" name="company" maxlength="120" />
+          </div>
+          <div class="form-group">
+            <label for="drawerEmailInput">Email Address</label>
+            <input type="email" id="drawerEmailInput" name="email" maxlength="254" />
+          </div>
+          <div class="form-group">
+            <label for="drawerPhoneInput">Phone / WhatsApp</label>
+            <input type="tel" id="drawerPhoneInput" name="phone" maxlength="30" />
+          </div>
+          <div class="form-group">
+            <label for="drawerServiceSelect">Requested Service</label>
+            <select id="drawerServiceSelect" name="service">
+              <option value="Custom Web Development">Custom Web Development</option>
+              <option value="AI Customer Support">AI Customer Support</option>
+              <option value="Business Automation">Business Automation</option>
+              <option value="UI/UX and SaaS Design">UI/UX and SaaS Design</option>
+              <option value="Technical SEO and Digital Growth">Technical SEO and Digital Growth</option>
+              <option value="Website Maintenance">Website Maintenance</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="drawerChannelSelect">Preferred Channel</label>
+            <select id="drawerChannelSelect" name="preferred_contact">
+              <option value="email">Email</option>
+              <option value="phone">Phone Call</option>
+              <option value="whatsapp">WhatsApp</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="drawerStatusSelect">Enquiry Status</label>
+            <select id="drawerStatusSelect" name="status">
+              <option value="new">New</option>
+              <option value="reviewed">Reviewed</option>
+              <option value="contacted">Contacted</option>
+              <option value="in_progress">In Progress</option>
+              <option value="converted">Converted</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="drawerPrioritySelect">Priority</label>
+            <select id="drawerPrioritySelect" name="priority">
+              <option value="low">Low</option>
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="form-group crm-span-2">
+            <label for="drawerFollowupInput">Follow-Up Date</label>
+            <div class="crm-followup-input-row">
+              <input type="date" id="drawerFollowupInput" name="follow_up_at" />
+              <button type="button" class="btn btn-outline btn-sm" id="drawerClearFollowupBtn">Clear Date</button>
+            </div>
+          </div>
+          <div class="form-group crm-span-2">
+            <label for="drawerNotesInput">Internal Summary Notes</label>
+            <textarea id="drawerNotesInput" name="internal_notes" rows="3" maxlength="3000" placeholder="Add private CRM notes about client scope, budget, or context..."></textarea>
+          </div>
+        </div>
+      </form>
+
+      <!-- Add Activity Note Form -->
+      <form id="drawerQuickNoteForm" class="crm-drawer-section" novalidate>
+        <div class="crm-drawer-sec-head">
+          <h3>Log Internal Note or Contact Attempt</h3>
+        </div>
+        <div class="crm-drawer-form-grid">
+          <div class="form-group">
+            <label for="drawerNoteType">Activity Type</label>
+            <select id="drawerNoteType">
+              <option value="note_added">Internal Note</option>
+              <option value="contact_logged">Log Contact Attempt</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="drawerNoteChannel">Contact Channel</label>
+            <select id="drawerNoteChannel">
+              <option value="">None</option>
+              <option value="email">Email</option>
+              <option value="phone">Phone</option>
+              <option value="whatsapp">WhatsApp</option>
+            </select>
+          </div>
+          <div class="form-group crm-span-2">
+            <label for="drawerQuickNoteInput">Details</label>
+            <textarea id="drawerQuickNoteInput" rows="2" maxlength="2000" placeholder="Record call outcome, email summary, or next step..."></textarea>
+          </div>
+        </div>
+        <div class="crm-note-submit-row">
+          <button type="submit" class="btn btn-outline btn-sm" id="drawerAddNoteBtn">Add Activity Entry</button>
+        </div>
+      </form>
+
+      <!-- Related Enquiries -->
+      <div class="crm-drawer-section">
+        <div class="crm-drawer-sec-head">
+          <h3>Related Enquiries</h3>
+        </div>
+        <div id="drawerRelatedList" class="crm-related-list"></div>
+      </div>
+
+      <!-- Activity Timeline -->
+      <div class="crm-drawer-section">
+        <div class="crm-drawer-sec-head">
+          <h3>Activity History</h3>
+        </div>
+        <ol id="drawerActivityList" class="crm-timeline"></ol>
+      </div>
+    </div>
+
+    <div class="crm-drawer-footer">
+      <button type="button" class="btn btn-danger-outline btn-sm is-hidden" id="drawerDeleteBtn">Delete Enquiry</button>
+      <div class="crm-drawer-footer-right">
+        <button type="button" class="btn btn-outline btn-sm" id="drawerCancelBtn">Close</button>
+        <button type="button" class="btn btn-primary btn-sm" id="drawerSaveBtn">Save Changes</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Unsaved Changes Guard Modal -->
+  <div class="admin-modal-backdrop is-hidden" id="unsavedChangesModal" role="dialog" aria-modal="true" aria-labelledby="unsavedModalTitle">
     <div class="admin-modal">
-      <h2 class="admin-modal-title" id="deleteModalTitle">Delete Enquiry</h2>
-      <p class="admin-modal-body" id="deleteModalBody">
-        Are you sure you want to permanently delete this enquiry? This action cannot be undone.
-      </p>
+      <h2 class="admin-modal-title" id="unsavedModalTitle">Discard Unsaved Changes?</h2>
+      <p class="admin-modal-body">You have modified fields in this customer profile. Closing now will discard your unsaved edits.</p>
       <div class="admin-modal-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="cancelDeleteBtn">Cancel</button>
-        <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete Enquiry</button>
+        <button type="button" class="btn btn-outline btn-sm" id="keepEditingBtn">Keep Editing</button>
+        <button type="button" class="btn btn-danger btn-sm" id="discardChangesBtn">Discard Changes</button>
       </div>
     </div>
   </div>
 
-  <!-- Light Theme Footer -->
-  <footer class="site-footer">
-    <div class="container footer-bottom admin-footer-bottom">
-      <p>&copy; <span id="currentYear">2026</span> SmartBiz AI. All rights reserved.</p>
-      <a href="index.html" class="text-link-btn">Return to Public Website &rarr;</a>
+  <!-- Delete Enquiry Confirmation Modal -->
+  <div class="admin-modal-backdrop is-hidden" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="admin-modal">
+      <h2 class="admin-modal-title" id="deleteModalTitle">Delete Customer Enquiry</h2>
+      <p class="admin-modal-body" id="deleteModalBody">
+        Are you sure you want to permanently remove this enquiry and its activity history? This action cannot be undone.
+      </p>
+      <div class="admin-modal-actions">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelDeleteBtn">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete Permanently</button>
+      </div>
     </div>
-  </footer>
+  </div>
+
+  <!-- Add Team Member Modal (Owner Only) -->
+  <div class="admin-modal-backdrop is-hidden" id="addUserModal" role="dialog" aria-modal="true" aria-labelledby="addUserModalTitle">
+    <div class="admin-modal">
+      <h2 class="admin-modal-title" id="addUserModalTitle">Authorize Team Member</h2>
+      <p class="admin-modal-body" style="margin-bottom: 16px;">
+        Grant CRM dashboard access to a team member using their Firebase / Google email address.
+      </p>
+      <form id="addUserForm" class="contact-form" novalidate>
+        <div class="form-group">
+          <label for="addUserEmail">Email Address</label>
+          <input type="email" id="addUserEmail" required maxlength="254" placeholder="teammate@company.com" />
+        </div>
+        <div class="form-group">
+          <label for="addUserName">Display Name</label>
+          <input type="text" id="addUserName" maxlength="120" placeholder="Full Name" />
+        </div>
+        <div class="form-group">
+          <label for="addUserRole">Assigned Role</label>
+          <select id="addUserRole" required>
+            <option value="manager">Manager (Edit CRM &amp; Follow-Ups)</option>
+            <option value="viewer">Viewer (Read-Only Access)</option>
+          </select>
+        </div>
+        <p class="form-feedback" id="addUserFeedback" aria-live="polite"></p>
+        <div class="admin-modal-actions" style="margin-top: 14px;">
+          <button type="button" class="btn btn-outline btn-sm" id="cancelAddUserBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="submitAddUserBtn">Authorize User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Remove Team Member Modal (Owner Only) -->
+  <div class="admin-modal-backdrop is-hidden" id="deleteUserModal" role="dialog" aria-modal="true" aria-labelledby="deleteUserModalTitle">
+    <div class="admin-modal">
+      <h2 class="admin-modal-title" id="deleteUserModalTitle">Remove Team Member</h2>
+      <p class="admin-modal-body" id="deleteUserModalBody">
+        Remove this team member's access to SmartBiz AI CRM? Their active sessions will be revoked immediately.
+      </p>
+      <div class="admin-modal-actions">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelDeleteUserBtn">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteUserBtn">Remove User</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Reschedule Follow-Up Modal (Manager/Owner) -->
+  <div class="admin-modal-backdrop is-hidden" id="followupModal" role="dialog" aria-modal="true" aria-labelledby="followupModalTitle">
+    <div class="admin-modal">
+      <h2 class="admin-modal-title" id="followupModalTitle">Schedule Follow-Up</h2>
+      <p class="admin-modal-body" id="followupModalSubtitle" style="margin-bottom: 14px;"></p>
+      <form id="followupModalForm" class="contact-form" novalidate>
+        <div class="form-group">
+          <label for="followupModalDate">Follow-Up Date</label>
+          <input type="date" id="followupModalDate" required />
+        </div>
+        <p class="form-feedback" id="followupModalFeedback" aria-live="polite"></p>
+        <div class="admin-modal-actions" style="margin-top: 14px;">
+          <button type="button" class="btn btn-outline btn-sm" id="clearFollowupModalBtn">Clear Follow-Up</button>
+          <button type="button" class="btn btn-outline btn-sm" id="cancelFollowupModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="saveFollowupModalBtn">Save Date</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script type="module" src="js/admin.js"></script>
 </body>

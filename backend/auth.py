@@ -1,4 +1,4 @@
-"""SmartBiz AI — Firebase-backed admin authorization, UID binding, and CSRF sessions."""
+"""SmartBiz AI — Firebase authentication, role-based access control, and CSRF sessions."""
 
 import base64
 import hashlib
@@ -17,10 +17,13 @@ from dotenv import load_dotenv
 from backend.database import (
     AdminAlreadyExistsError,
     bind_firebase_admin,
+    get_admin_user_by_email,
+    get_admin_user_by_uid,
     get_bound_firebase_admin,
     get_or_create_secret_key,
     get_session_version,
     has_bound_firebase_admin,
+    touch_admin_last_login,
 )
 from backend.firebase_auth import (
     FirebaseConfigError,
@@ -43,6 +46,30 @@ EMAIL_REGEX = re.compile(
     r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$"
 )
 
+ROLE_PERMISSIONS: dict[str, dict[str, bool]] = {
+    "owner": {
+        "can_view_analytics": True,
+        "can_view_enquiries": True,
+        "can_edit_enquiries": True,
+        "can_delete_enquiries": True,
+        "can_manage_users": True,
+    },
+    "manager": {
+        "can_view_analytics": True,
+        "can_view_enquiries": True,
+        "can_edit_enquiries": True,
+        "can_delete_enquiries": False,
+        "can_manage_users": False,
+    },
+    "viewer": {
+        "can_view_analytics": True,
+        "can_view_enquiries": True,
+        "can_edit_enquiries": False,
+        "can_delete_enquiries": False,
+        "can_manage_users": False,
+    },
+}
+
 _REVOKED_JTIS: set[str] = set()
 
 
@@ -51,11 +78,17 @@ class AdminAuthConfigError(RuntimeError):
 
 
 class UnauthorizedAdminError(PermissionError):
-    """Raised when a Firebase-authenticated user is not the authorized administrator."""
+    """Raised when a Firebase-authenticated user is not authorized or is deactivated."""
 
 
 class EnrollmentRequiredError(PermissionError):
-    """Raised when password login is attempted before Google enrollment binds the UID."""
+    """Raised when sign-in is attempted before initial Owner Google enrollment binds UID."""
+
+
+def get_role_permissions(role: str) -> dict[str, bool]:
+    """Return a copy of the permission flags for the given role."""
+    perms = ROLE_PERMISSIONS.get(role) or ROLE_PERMISSIONS["viewer"]
+    return dict(perms)
 
 
 def _get_signing_key() -> bytes:
@@ -71,7 +104,7 @@ def _get_signing_key() -> bytes:
 
 
 def get_authorized_admin_email() -> str:
-    """Return the sole authorized administrator email configured in ADMIN_EMAIL."""
+    """Return the sole primary Owner email configured in ADMIN_EMAIL."""
     load_dotenv(dotenv_path=ENV_PATH)
     admin_email = (os.getenv("ADMIN_EMAIL") or "").strip().lower()
     if (
@@ -87,32 +120,21 @@ def get_authorized_admin_email() -> str:
     return admin_email
 
 
-def _assert_authorized_email(claims: dict[str, Any]) -> None:
-    """Ensure the verified Firebase email strictly matches ADMIN_EMAIL."""
+def _is_primary_owner_email(email: str) -> bool:
     authorized_email = get_authorized_admin_email()
+    candidate = (email or "").strip().lower()
+    return hmac.compare_digest(
+        candidate.encode("utf-8"), authorized_email.encode("utf-8")
+    )
+
+
+def _assert_authorized_owner_email(claims: dict[str, Any]) -> None:
+    """Ensure the verified Firebase email strictly matches ADMIN_EMAIL."""
     token_email = str(claims.get("email") or "").strip().lower()
-    if not hmac.compare_digest(
-        token_email.encode("utf-8"), authorized_email.encode("utf-8")
-    ):
+    if not _is_primary_owner_email(token_email):
         raise UnauthorizedAdminError(
-            "This account is not authorized to access the SmartBiz AI admin portal."
+            "This account is not authorized to enroll as the SmartBiz AI administrator."
         )
-
-
-def verify_google_enrollment_token(id_token: str) -> dict[str, str]:
-    """Verify Google ownership of ADMIN_EMAIL before linking an email/password credential."""
-    if has_bound_firebase_admin():
-        raise AdminAlreadyExistsError("An administrator account is already enrolled.")
-
-    claims = verify_firebase_id_token(id_token)
-    _assert_authorized_email(claims)
-
-    if claims.get("provider") != "google.com" and not claims.get("has_google_identity"):
-        raise UnauthorizedAdminError(
-            "Administrator enrollment requires signing in with Google first."
-        )
-
-    return {"uid": str(claims["uid"]), "email": str(claims["email"])}
 
 
 def _extract_session_auth_time(claims: dict[str, Any]) -> int:
@@ -126,13 +148,29 @@ def _extract_session_auth_time(claims: dict[str, Any]) -> int:
     return min(now, min(candidates))
 
 
-def enroll_firebase_admin(id_token: str) -> dict[str, str]:
-    """Bind the Google-verified Firebase UID to the administrator database record once."""
+def verify_google_enrollment_token(id_token: str) -> dict[str, str]:
+    """Verify Google ownership of ADMIN_EMAIL before linking an email/password credential."""
     if has_bound_firebase_admin():
         raise AdminAlreadyExistsError("An administrator account is already enrolled.")
 
     claims = verify_firebase_id_token(id_token)
-    _assert_authorized_email(claims)
+    _assert_authorized_owner_email(claims)
+
+    if claims.get("provider") != "google.com" and not claims.get("has_google_identity"):
+        raise UnauthorizedAdminError(
+            "Administrator enrollment requires signing in with Google first."
+        )
+
+    return {"uid": str(claims["uid"]), "email": str(claims["email"])}
+
+
+def enroll_firebase_admin(id_token: str) -> dict[str, str]:
+    """Bind the Google-verified Firebase UID to the primary Owner database record once."""
+    if has_bound_firebase_admin():
+        raise AdminAlreadyExistsError("An administrator account is already enrolled.")
+
+    claims = verify_firebase_id_token(id_token)
+    _assert_authorized_owner_email(claims)
 
     if not claims.get("has_google_identity") and claims.get("provider") != "google.com":
         raise UnauthorizedAdminError(
@@ -154,9 +192,8 @@ def enroll_firebase_admin(id_token: str) -> dict[str, str]:
 
 
 def authenticate_firebase_admin(id_token: str) -> dict[str, Any]:
-    """Verify a Firebase ID token against ADMIN_EMAIL and the bound Firebase UID."""
+    """Verify a Firebase ID token for the primary Owner or an active authorized team member."""
     claims = verify_firebase_id_token(id_token)
-    _assert_authorized_email(claims)
 
     uid = str(claims["uid"])
     email = str(claims["email"])
@@ -166,27 +203,79 @@ def authenticate_firebase_admin(id_token: str) -> dict[str, Any]:
             "Authentication session has been revoked. Please sign in again."
         )
 
-    bound = get_bound_firebase_admin()
+    if _is_primary_owner_email(email):
+        bound = get_bound_firebase_admin()
+        if bound is None:
+            if claims.get("provider") != "google.com" and not claims.get("has_google_identity"):
+                raise EnrollmentRequiredError(
+                    "Please verify your authorized Google account on /admin-setup.html before signing in with a password."
+                )
+            _get_signing_key()
+            bound = bind_firebase_admin(uid, email)
+            last_login_at = ""
+            display_name = bound.get("display_name") or "Owner"
+        else:
+            if bound.get("is_active", "1") != "1":
+                raise UnauthorizedAdminError("This administrator account is disabled.")
+            if not hmac.compare_digest(
+                uid.encode("utf-8"), bound["firebase_uid"].encode("utf-8")
+            ):
+                raise UnauthorizedAdminError(
+                    "This Firebase account does not match the enrolled administrator."
+                )
+            touched = touch_admin_last_login(int(bound["id"]))
+            last_login_at = touched["last_login_at"] if touched else bound.get("last_login_at", "")
+            display_name = (touched or {}).get("display_name") or bound.get("display_name") or "Owner"
 
-    if bound is None:
-        if claims.get("provider") != "google.com" and not claims.get("has_google_identity"):
-            raise EnrollmentRequiredError(
-                "Please verify your authorized Google account on /admin-setup.html before signing in with a password."
-            )
-        _get_signing_key()
-        bound = bind_firebase_admin(uid, email)
-    else:
-        if not hmac.compare_digest(
-            uid.encode("utf-8"), bound["firebase_uid"].encode("utf-8")
-        ):
+        return {
+            "uid": uid,
+            "email": email,
+            "username": bound.get("username") or email,
+            "display_name": display_name,
+            "role": "owner",
+            "last_login_at": last_login_at,
+            "permissions": get_role_permissions("owner"),
+            "auth_time": auth_time,
+        }
+
+    # Team member path (Manager / Viewer) — Owner must be enrolled first
+    if not has_bound_firebase_admin():
+        raise EnrollmentRequiredError(
+            "Administrator enrollment must be completed before team sign-in is enabled."
+        )
+
+    team_user = get_admin_user_by_email(email)
+    if not team_user or team_user.get("role") not in ("manager", "viewer"):
+        raise UnauthorizedAdminError(
+            "This account is not authorized to access the SmartBiz AI admin portal."
+        )
+
+    if not team_user.get("is_active"):
+        raise UnauthorizedAdminError(
+            "Your team account has been deactivated. Contact the administrator."
+        )
+
+    existing_uid = str(team_user.get("firebase_uid") or "").strip()
+    if existing_uid:
+        if not hmac.compare_digest(uid.encode("utf-8"), existing_uid.encode("utf-8")):
             raise UnauthorizedAdminError(
-                "This Firebase account does not match the enrolled administrator."
+                "This Firebase account does not match the authorized team member."
             )
+        updated = touch_admin_last_login(int(team_user["id"]))
+    else:
+        _get_signing_key()
+        updated = touch_admin_last_login(int(team_user["id"]), bind_uid=uid)
 
+    effective_user = updated or team_user
+    role = str(effective_user["role"])
     return {
         "uid": uid,
         "email": email,
-        "username": bound.get("username") or email,
+        "username": str(effective_user.get("username") or email),
+        "display_name": str(effective_user.get("display_name") or ""),
+        "role": role,
+        "last_login_at": str(effective_user.get("last_login_at") or ""),
+        "permissions": get_role_permissions(role),
         "auth_time": auth_time,
     }
 
@@ -204,10 +293,11 @@ def create_session_token(
     username: str,
     firebase_uid: str,
     email: str,
+    role: str = "owner",
     remember_me: bool = False,
     auth_time: int | None = None,
 ) -> tuple[str, str, int]:
-    """Create a signed session token bound to the enrolled UID, auth_time, and version."""
+    """Create a signed session token bound to the enrolled UID, auth_time, role, and version."""
     ttl = REMEMBER_ME_TTL_SECONDS if remember_me else SESSION_TTL_SECONDS
     csrf_token = secrets.token_urlsafe(24)
     now = int(time.time())
@@ -216,6 +306,7 @@ def create_session_token(
         "sub": username,
         "uid": firebase_uid,
         "email": email,
+        "role": role,
         "jti": secrets.token_urlsafe(16),
         "csrf": csrf_token,
         "ver": get_session_version(),
@@ -234,7 +325,7 @@ def create_session_token(
 
 
 def verify_session_token(token: str | None) -> dict[str, Any] | None:
-    """Verify session signature, expiration, version, revocation, and bound UID."""
+    """Verify session signature, expiry, live DB activation/role, and Firebase revocation."""
     if not token or "." not in token:
         return None
 
@@ -264,6 +355,7 @@ def verify_session_token(token: str | None) -> dict[str, Any] | None:
     jti = payload.get("jti")
     sub = payload.get("sub")
     uid = payload.get("uid")
+    email = str(payload.get("email") or "").strip().lower()
     csrf = payload.get("csrf")
     ver = payload.get("ver")
 
@@ -278,6 +370,7 @@ def verify_session_token(token: str | None) -> dict[str, Any] | None:
         or not sub
         or not isinstance(uid, str)
         or not uid
+        or not email
         or not isinstance(csrf, str)
         or not csrf
         or not isinstance(ver, int)
@@ -285,19 +378,35 @@ def verify_session_token(token: str | None) -> dict[str, Any] | None:
     ):
         return None
 
-    bound = get_bound_firebase_admin()
-    if not bound or not hmac.compare_digest(
-        uid.encode("utf-8"), bound["firebase_uid"].encode("utf-8")
-    ):
+    db_user = get_admin_user_by_uid(uid)
+    if not db_user or not db_user.get("is_active"):
+        return None
+
+    db_email = str(db_user.get("email") or "").strip().lower()
+    if not db_email or not hmac.compare_digest(email.encode("utf-8"), db_email.encode("utf-8")):
+        return None
+
+    live_role = str(db_user.get("role") or "")
+    if live_role == "owner":
+        try:
+            if not _is_primary_owner_email(db_email):
+                return None
+        except AdminAuthConfigError:
+            return None
+    elif live_role not in ("manager", "viewer"):
         return None
 
     if not is_firebase_session_valid(
         uid,
         auth_time,
-        expected_email=bound.get("email") or str(payload.get("email") or ""),
+        expected_email=db_email,
     ):
         return None
 
+    payload["role"] = live_role
+    payload["display_name"] = db_user.get("display_name") or ""
+    payload["last_login_at"] = db_user.get("last_login_at") or ""
+    payload["permissions"] = get_role_permissions(live_role)
     return payload
 
 

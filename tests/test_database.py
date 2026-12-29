@@ -56,21 +56,25 @@ class _PgToSqliteCursor:
         returning_match = re.search(r"\bRETURNING\s+(.+)$", adapted, flags=re.IGNORECASE | re.DOTALL)
         if returning_match and adapted.lstrip().upper().startswith("INSERT"):
             base_sql = adapted[: returning_match.start()].strip()
+            tbl_match = re.search(r"\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+(\w+)", base_sql, flags=re.IGNORECASE)
+            table_name = tbl_match.group(1) if tbl_match else "enquiries"
             cur = sqlite_conn.execute(base_sql, params)
             self.rowcount = cur.rowcount
             row = sqlite_conn.execute(
-                "SELECT id FROM enquiries WHERE id = ?", (cur.lastrowid,)
+                f"SELECT id FROM {table_name} WHERE id = ?", (cur.lastrowid,)
             ).fetchone()
             self._rows = [dict(row)] if row else []
         elif returning_match and adapted.lstrip().upper().startswith("UPDATE"):
             base_sql = adapted[: returning_match.start()].strip()
+            tbl_match = re.search(r"\bUPDATE\s+(\w+)", base_sql, flags=re.IGNORECASE)
+            table_name = tbl_match.group(1) if tbl_match else "enquiries"
             cols = returning_match.group(1).strip()
             cur = sqlite_conn.execute(base_sql, params)
             self.rowcount = cur.rowcount
             if cur.rowcount > 0:
                 target_id = params[-1]
                 row = sqlite_conn.execute(
-                    f"SELECT {cols} FROM enquiries WHERE id = ?", (target_id,)
+                    f"SELECT {cols} FROM {table_name} WHERE id = ?", (target_id,)
                 ).fetchone()
                 self._rows = [dict(row)] if row else []
         else:
