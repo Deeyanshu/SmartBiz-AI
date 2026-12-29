@@ -375,6 +375,7 @@ class SmartBizDatabaseTests(unittest.TestCase):
     def test_postgres_transaction_pooler_mode_full_flow(self):
         """When DATABASE_URL is set, SmartBiz AI uses psycopg v3 with Transaction Pooler flags."""
         pooler_url = "postgres://postgres.demo:SecretPass@aws-0-us-east-1.pooler.supabase.com:6543/postgres"
+        os.environ["ALLOW_REMOTE_DB_IN_DEV"] = "true"
         os.environ["DATABASE_URL"] = pooler_url
         self.assertTrue(database.is_postgres())
         self.assertTrue(database.get_database_url().startswith("postgresql://"))
@@ -404,6 +405,7 @@ class SmartBizDatabaseTests(unittest.TestCase):
     def test_postgres_errors_do_not_expose_database_url(self):
         """Database failures must never expose DATABASE_URL credentials in errors or responses."""
         secret_url = "postgresql://postgres.ref:SuperSecretDBPass123@aws-0-eu.pooler.supabase.com:6543/postgres"
+        os.environ["ALLOW_REMOTE_DB_IN_DEV"] = "true"
         os.environ["DATABASE_URL"] = secret_url
 
         def failing_connect(*_args, **_kwargs):

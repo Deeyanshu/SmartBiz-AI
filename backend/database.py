@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -127,6 +128,23 @@ def is_production_environment() -> bool:
     return app_env in {"production", "prod"} or render_flag == "true"
 
 
+def _is_local_database_target(raw_url: str) -> bool:
+    """Return True when the PostgreSQL URL targets a local loopback host."""
+    try:
+        hostname = (urlsplit(raw_url).hostname or "").strip().lower()
+    except ValueError:
+        hostname = ""
+    if hostname in {"localhost", "127.0.0.1", "::1"}:
+        return True
+    return bool(
+        re.search(
+            r"(?:^|\s)host\s*=\s*(localhost|127\.0\.0\.1|::1)(?:\s|$)",
+            raw_url,
+            re.IGNORECASE,
+        )
+    )
+
+
 def get_database_url() -> str | None:
     """Return a normalized PostgreSQL URL from DATABASE_URL, or None for SQLite fallback."""
     load_dotenv(dotenv_path=ENV_PATH)
@@ -135,6 +153,17 @@ def get_database_url() -> str | None:
         return None
     if raw_url.startswith("postgres://"):
         raw_url = "postgresql://" + raw_url[len("postgres://") :]
+
+    allow_remote_dev = (os.getenv("ALLOW_REMOTE_DB_IN_DEV") or "").strip().lower() == "true"
+    if (
+        not is_production_environment()
+        and not allow_remote_dev
+        and not _is_local_database_target(raw_url)
+    ):
+        raise DatabaseError(
+            "Refusing to connect to a remote DATABASE_URL outside production. "
+            "Use local SQLite, connect to localhost PostgreSQL, or set APP_ENV=production / RENDER=true."
+        )
     return raw_url
 
 

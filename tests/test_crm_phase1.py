@@ -484,6 +484,7 @@ class SmartBizCrmPhase1Tests(unittest.TestCase):
 
     def test_crm_rbac_analytics_postgres_pooler(self):
         """Full Phase 1 CRM, analytics, callback, and RBAC suite passes on mocked Supabase Postgres."""
+        os.environ["ALLOW_REMOTE_DB_IN_DEV"] = "true"
         os.environ["DATABASE_URL"] = "postgresql://postgres.ref:Pass@aws-0-us-east-1.pooler.supabase.com:6543/postgres"
         mem_sqlite = sqlite3.connect(":memory:", check_same_thread=False)
         mem_sqlite.row_factory = sqlite3.Row

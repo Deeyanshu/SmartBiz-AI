@@ -369,6 +369,39 @@ class SmartBizCrmPhase3Tests(unittest.TestCase):
                 self.assertIn("DATABASE_URL is required in production", str(ctx.exception))
                 self.assertFalse(sqlite_candidate.exists())
 
+    def test_dev_mode_blocks_accidental_remote_production_migrations(self):
+        """Local dev startup must refuse remote DATABASE_URL unless production or explicit opt-in is set."""
+        os.environ.pop("APP_ENV", None)
+        os.environ.pop("RENDER", None)
+        os.environ.pop("ALLOW_REMOTE_DB_IN_DEV", None)
+        remote_dsn = "postgresql://postgres.prodref:SuperSecretPw99@aws-0-us-east-1.pooler.supabase.com:6543/postgres"
+        os.environ["DATABASE_URL"] = remote_dsn
+
+        with patch.object(database.psycopg, "connect") as mock_connect:
+            with self.assertRaises(database.DatabaseError) as ctx:
+                database.init_db()
+            self.assertIn("Refusing to connect to a remote DATABASE_URL outside production", str(ctx.exception))
+            self.assertNotIn("SuperSecretPw99", str(ctx.exception))
+            self.assertNotIn("pooler.supabase.com", str(ctx.exception))
+            mock_connect.assert_not_called()
+
+        # Localhost PostgreSQL targets remain allowed in development mode
+        os.environ["DATABASE_URL"] = "postgresql://user:pass@127.0.0.1:5432/localdb"
+        self.assertEqual(
+            database.get_database_url(),
+            "postgresql://user:pass@127.0.0.1:5432/localdb",
+        )
+
+        # Render production environment allows remote DATABASE_URL cleanly
+        os.environ["DATABASE_URL"] = remote_dsn
+        os.environ["RENDER"] = "true"
+        self.assertEqual(database.get_database_url(), remote_dsn)
+
+        # Explicit opt-in flag also works when intentionally requested in dev
+        os.environ.pop("RENDER", None)
+        os.environ["ALLOW_REMOTE_DB_IN_DEV"] = "true"
+        self.assertEqual(database.get_database_url(), remote_dsn)
+
 
 if __name__ == "__main__":
     unittest.main()
