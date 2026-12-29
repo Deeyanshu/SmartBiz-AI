@@ -2139,7 +2139,10 @@ function initAdminPortal() {
     forceCloseDrawer();
   }
 
+  let drawerVersion = 0;
+
   function forceCloseDrawer() {
+    ++drawerVersion;
     if (customerDrawer) customerDrawer.classList.add("is-hidden");
     if (customerDrawerBackdrop) customerDrawerBackdrop.classList.add("is-hidden");
     state.activeDetail = null;
@@ -2149,20 +2152,43 @@ function initAdminPortal() {
 
   async function openEnquiryDrawer(enquiryId) {
     if (!customerDrawer || !customerDrawerBackdrop) return;
+    const version = ++drawerVersion;
+    state.activeDetail = null;
+    state.drawerSnapshot = "";
+    syncDirtyIndicator();
     setBanner(drawerFeedbackBanner, "");
-
+    customerDrawer.setAttribute("data-profile-pending", "");
+    customerDrawer.setAttribute("aria-busy", "true");
     customerDrawerBackdrop.classList.remove("is-hidden");
     customerDrawer.classList.remove("is-hidden");
+    customerDrawer.scrollTop = 0;
+    customerDrawer.querySelector(".crm-drawer-body").scrollTop = 0;
+    if (drawerQuickNoteInput) drawerQuickNoteInput.value = "";
     if (drawerTitle) drawerTitle.textContent = "Loading customer profile...";
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
     try {
-      const detail = await apiJson(`/api/admin/enquiries/${enquiryId}`);
+      const detail = await apiJson(`/api/admin/enquiries/${enquiryId}`, {
+        signal: controller.signal
+      });
+      if (version !== drawerVersion) return;
+      if (!detail?.enquiry || String(detail.enquiry.id) !== String(enquiryId)) {
+        throw new Error("Unexpected profile response. Close and try again.");
+      }
       state.activeDetail = detail;
       renderDrawerContent(detail);
+      customerDrawer.removeAttribute("data-profile-pending");
     } catch (error) {
-      if (error && error.isAuthExpired) return;
+      if (version !== drawerVersion || error?.isAuthExpired) return;
+      state.activeDetail = null;
       if (drawerTitle) drawerTitle.textContent = "Unable to load profile";
-      setBanner(drawerFeedbackBanner, error.message || "Unable to load customer profile.", "error");
+      setBanner(drawerFeedbackBanner, controller.signal.aborted
+        ? "Request timed out. Close and reopen this profile."
+        : "Close and reopen this profile to try again.", "error");
+    } finally {
+      clearTimeout(timer);
+      if (version === drawerVersion) customerDrawer.removeAttribute("aria-busy");
     }
   }
 
@@ -2339,6 +2365,7 @@ function initAdminPortal() {
     }
 
     drawerSaveBtn.disabled = true;
+    const version = drawerVersion;
     try {
       const id = state.activeDetail.enquiry.id;
       await apiJson(`/api/admin/enquiries/${id}`, {
@@ -2351,12 +2378,13 @@ function initAdminPortal() {
       });
 
       const refreshed = await apiJson(`/api/admin/enquiries/${id}`);
+      if (version !== drawerVersion) return;
       state.activeDetail = refreshed;
       renderDrawerContent(refreshed);
       setBanner(drawerFeedbackBanner, "Customer profile saved.", "success");
       await loadDashboardData();
     } catch (error) {
-      if (!error.isAuthExpired) {
+      if (version === drawerVersion && !error.isAuthExpired) {
         setBanner(drawerFeedbackBanner, error.message || "Unable to save customer changes.", "error");
       }
     } finally {
@@ -2365,6 +2393,7 @@ function initAdminPortal() {
   }
 
   async function markEnquiryAsContacted(enquiryId, fromDrawer = false) {
+    const version = drawerVersion;
     if (!canEdit()) return;
     try {
       await apiJson(`/api/admin/enquiries/${enquiryId}`, {
@@ -2376,8 +2405,10 @@ function initAdminPortal() {
         body: JSON.stringify({ log_contact: true })
       });
 
+      if (fromDrawer && version !== drawerVersion) return;
       if (fromDrawer && state.activeDetail && state.activeDetail.enquiry.id === enquiryId) {
         const refreshed = await apiJson(`/api/admin/enquiries/${enquiryId}`);
+        if (version !== drawerVersion) return;
         state.activeDetail = refreshed;
         renderDrawerContent(refreshed);
         setBanner(drawerFeedbackBanner, "Customer marked as contacted.", "success");
@@ -2386,7 +2417,7 @@ function initAdminPortal() {
       }
       await loadDashboardData();
     } catch (error) {
-      if (!error.isAuthExpired) {
+      if ((!fromDrawer || version === drawerVersion) && !error.isAuthExpired) {
         const targetBanner = fromDrawer ? drawerFeedbackBanner : crmGlobalBanner;
         setBanner(targetBanner, error.message || "Unable to log contact.", "error");
       }
@@ -2855,6 +2886,7 @@ function initAdminPortal() {
       }
 
       drawerAddNoteBtn.disabled = true;
+      const version = drawerVersion;
       setBanner(drawerFeedbackBanner, "");
       try {
         const id = state.activeDetail.enquiry.id;
@@ -2870,14 +2902,16 @@ function initAdminPortal() {
             contact_channel: drawerNoteChannel ? drawerNoteChannel.value : ""
           })
         });
+        if (version !== drawerVersion) return;
         drawerQuickNoteInput.value = "";
         const refreshed = await apiJson(`/api/admin/enquiries/${id}`);
+        if (version !== drawerVersion) return;
         state.activeDetail = refreshed;
         renderDrawerContent(refreshed);
         setBanner(drawerFeedbackBanner, "Activity entry recorded.", "success");
         await loadDashboardData();
       } catch (error) {
-        if (!error.isAuthExpired) {
+        if (version === drawerVersion && !error.isAuthExpired) {
           setBanner(drawerFeedbackBanner, error.message || "Unable to add note.", "error");
         }
       } finally {

@@ -4154,3 +4154,29 @@ svg {
     padding-right: 16px;
   }
 }
+
+/* Keep actions above the hosting badge and mobile safe area. */
+#customerDrawer .crm-drawer-footer {
+  flex: none;
+  flex-wrap: wrap;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+#customerDrawer .crm-drawer-body { min-height: 0; }
+#customerDrawer .crm-drawer-identity > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#customerDrawer[data-profile-pending] :is(#drawerAvatar, #drawerSubtitle,
+    .crm-drawer-badges, .crm-drawer-footer),
+#customerDrawer[data-profile-pending] .crm-drawer-body > :not(#drawerFeedbackBanner) {
+  display: none;
+}
+@media (max-width: 480px) {
+  #customerDrawer .crm-drawer-footer { gap: 8px; }
+  #customerDrawer .crm-drawer-footer-right { width: 100%; }
+  #customerDrawer .crm-drawer-footer-right button { flex: 1 1 auto; }
+}
+@media (max-height: 500px) {
+  #customerDrawer { overflow-y: auto; }
+  #customerDrawer .crm-drawer-body { flex: none; overflow: visible; }
+}
